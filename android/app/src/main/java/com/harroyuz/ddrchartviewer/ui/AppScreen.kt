@@ -71,10 +71,12 @@ import java.util.Locale
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (state.chartRef != null) ChartScreen(state, model)
             else {
-                if (song != null) SimpleTopBar("曲目详情") { songId = null }
-                else AppTopBar(pages[tab].first) {
-                    OutlinedButton({ model.mode(if (state.mode == PlayMode.SP) PlayMode.DP else PlayMode.SP) },
-                        Modifier.width(64.dp).height(36.dp).semantics { contentDescription = "切换 SP/DP" }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(state.mode.name) }
+                if (song != null) AppTopBar("曲目详情", { songId = null }) {
+                    val uri = LocalUriHandler.current
+                    ModeSwitch(state.mode, model::mode)
+                    TextButton({ uri.openUri("https://3icecream.com/ddr/song_details/${song.id}") }) { Text("3icecream ↗") }
+                } else AppTopBar(pages[tab].first) {
+                    ModeSwitch(state.mode, model::mode)
                     Spacer(Modifier.width(12.dp))
                     Surface(onClick = { tab = 1 }, shape = RoundedCornerShape(20.dp), color = Purple.copy(alpha = .12f),
                         modifier = Modifier.size(40.dp).semantics { contentDescription = "BJMania 账户与成绩" }) {
@@ -94,9 +96,11 @@ import java.util.Locale
 }
 
 @Composable private fun ModeSwitch(mode: PlayMode, change: (PlayMode) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PlayMode.entries.forEach { m -> FilterChip(selected = mode == m, onClick = { change(m) }, label = { Text(m.name, fontWeight = FontWeight.Bold) }) }
-    }
+    OutlinedButton(
+        onClick = { change(if (mode == PlayMode.SP) PlayMode.DP else PlayMode.SP) },
+        modifier = Modifier.width(64.dp).height(36.dp).semantics { contentDescription = "切换 SP/DP" },
+        contentPadding = PaddingValues(horizontal = 12.dp),
+    ) { Text(mode.name) }
 }
 
 @Composable private fun CatalogScreen(state: AppState, model: AppViewModel, matcher: CatalogMatcher, entries: Map<String, SkillEntry>, select: (String) -> Unit) {
@@ -212,7 +216,6 @@ import java.util.Locale
 }
 
 @Composable private fun SongDetail(song: Song, state: AppState, matcher: CatalogMatcher, entries: Map<String, SkillEntry>, model: AppViewModel) {
-    val uri = LocalUriHandler.current
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -230,10 +233,6 @@ import java.util.Locale
                 modifier = Modifier.semantics { contentDescription = "收藏曲目" }) {
                 Text(if (favorite) "★" else "☆", color = if (favorite) Purple else Muted, fontSize = 23.sp)
             }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            ModeSwitch(state.mode, model::mode)
-            TextButton({ uri.openUri("https://3icecream.com/ddr/song_details/${song.id}") }) { Text("3icecream ↗") }
         }
         song.charts.filter { it.mode == state.mode }.forEach { chart ->
             DetailChartRow(chart, matcher.score(chart, entries)) { model.openChart(chart) }
