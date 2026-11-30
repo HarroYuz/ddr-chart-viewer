@@ -9,6 +9,7 @@
 - **曲库**：从 [3icecream 难度表](https://3icecream.com/difficulty_list/15) 及其共享曲目数据解析曲名、别名、版本、删除状态、等级与参考定数，覆盖 SP / DP、Lv.1–19。
 - **参考定数**：显示原站的「等级 + tier」，例如大号 `11` 与同一基线的小号 `.05` 合为 `11.05`；`tier = 1` 或未收录时只显示整数等级。小数只是社区难度参考，不是官方定数，也不参与 Skill 计算。
 - **曲库界面**：曲目卡片展示曲绘、曲名与曲师，右上角可收藏。难度下方同一行显示六角 Flare 徽章、连击等级和成绩评级。Flare I–IX 使用各自的徽章色，EX 为彩虹色。评级使用独立字标，A+、A、A− 为红色。FC 为青蓝、GFC 为绿、PFC 为金黄、MFC 为彩虹渐变。
+- **成绩与 Skill 列表**：曲绘右侧依次显示版本、曲名、曲师。右上角按谱面难度着色，主等级和小数共用基线，难度名称在下方。曲名、曲师等单行文字超宽时沿用 IIDX 的往返滚动，在两端各停留 0.9 秒。
 - **BJMania**：应用内 WebView 登录，同步 DDR 分数、评级、Clear、达成时间、Flare 等级。登录会话沿用参考项目的持久 Cookie、CSRF 与一次认证恢复机制。
 - **Skill**：复现 BJMania 的 Flare Skill 对照表、Skill 等级、年代分组、对象曲选择与下限；支持 ALL / IN TARGET / NOT IN TARGET 筛选。SP、DP 独立统计，每种模式最多 90 张对象谱面。
 - **播放器**：原生 Canvas 渲染 4 / 8 轨道，支持 BPM 变化、STOP、DELAY、长按、Roll、Shock、播放/暂停、进度拖动、谱面拖动、前后小节、Real Speed、Speed Rate、Mirror、Reverse、DP Flip 与 Constant 定时淡入。

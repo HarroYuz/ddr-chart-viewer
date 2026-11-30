@@ -24,14 +24,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harroyuz.ddrchartviewer.BuildConfig
@@ -66,7 +63,7 @@ import java.util.Locale
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     pages.forEachIndexed { index, (label, glyph) ->
                         NavigationBarItem(selected = tab == index, onClick = { tab = index },
-                            icon = { Text(glyph, fontSize = 23.sp) }, label = { Text(label) })
+                            icon = { Text(glyph, fontSize = 23.sp) }, label = { AutoScrollingText(label) })
                     }
                 }
             }
@@ -78,7 +75,7 @@ import java.util.Locale
                 if (song != null) AppTopBar("曲目详情", { songId = null }) {
                     val uri = LocalUriHandler.current
                     ModeSwitch(state.mode, model::mode)
-                    TextButton({ uri.openUri("https://3icecream.com/ddr/song_details/${song.id}") }) { Text("3icecream ↗") }
+                    TextButton({ uri.openUri("https://3icecream.com/ddr/song_details/${song.id}") }) { AutoScrollingText("3icecream ↗") }
                 } else AppTopBar(pages[tab].first) {
                     ModeSwitch(state.mode, model::mode)
                     Spacer(Modifier.width(12.dp))
@@ -104,7 +101,7 @@ import java.util.Locale
         onClick = { change(if (mode == PlayMode.SP) PlayMode.DP else PlayMode.SP) },
         modifier = Modifier.width(64.dp).height(36.dp).semantics { contentDescription = "切换 SP/DP" },
         contentPadding = PaddingValues(horizontal = 12.dp),
-    ) { Text(mode.name) }
+    ) { AutoScrollingText(mode.name) }
 }
 
 @Composable private fun CatalogScreen(state: AppState, model: AppViewModel, matcher: CatalogMatcher, entries: Map<String, SkillEntry>, select: (String) -> Unit) {
@@ -127,7 +124,7 @@ import java.util.Locale
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(search, { search = it }, modifier = Modifier.weight(1f), singleLine = true,
-                placeholder = { Text(when { filter.searchTitles && filter.searchArtists -> "搜索曲名 / 曲师"; filter.searchArtists -> "搜索曲师"; filter.searchTitles -> "搜索曲名 / 别名"; else -> "请选择搜索范围" }) }, shape = MaterialTheme.shapes.medium,
+                placeholder = { AutoScrollingText(when { filter.searchTitles && filter.searchArtists -> "搜索曲名 / 曲师"; filter.searchArtists -> "搜索曲师"; filter.searchTitles -> "搜索曲名 / 别名"; else -> "请选择搜索范围" }) }, shape = MaterialTheme.shapes.medium,
                 trailingIcon = { if (search.isNotEmpty()) IconButton({ search = "" }) { Text("×", fontSize = 20.sp) } })
             IconButton({ filtersExpanded = !filtersExpanded }, Modifier.semantics { contentDescription = "展开或收起筛选" }) {
                 val color = if (filtersExpanded || filter != CatalogFilter()) Purple else Muted
@@ -145,7 +142,7 @@ import java.util.Locale
             CatalogFilterPanel(filter, { filter = it }, tiers, versions)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${songs.size} 首曲目 · ${state.mode}", color = Muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            AutoScrollingText("${songs.size} 首曲目 · ${state.mode}", color = Muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
             CatalogSortControls(order, descending, { order = it }, { descending = !descending })
         }
         if (state.loading) EmptyState("正在读取本地曲库…")
@@ -160,13 +157,13 @@ import java.util.Locale
                             Jacket(song.id, song.title, model.repository.jackets, Modifier.size(52.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(versionName(song.version) + if (song.deleted) " · 删除曲" else "", color = Muted, fontSize = 10.sp)
-                                Text(song.title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(row.artist.ifBlank { "曲师未收录" }, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                AutoScrollingText(versionName(song.version) + if (song.deleted) " · 删除曲" else "", color = Muted, fontSize = 10.sp)
+                                AutoScrollingText(song.title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                                AutoScrollingText(row.artist.ifBlank { "曲师未收录" }, color = Muted, fontSize = 12.sp)
                             }
                             if (order == CatalogOrder.SCORE || order == CatalogOrder.FLARE) {
                                 Spacer(Modifier.width(6.dp))
-                                Text("${order.label} ${row.value ?: "—"}", color = Purple, fontSize = 11.sp)
+                                AutoScrollingText("${order.label} ${row.value ?: "—"}", color = Purple, fontSize = 11.sp)
                             }
                             val favorite = song.id in state.favorites
                             IconToggleButton(checked = favorite, onCheckedChange = { model.favorite(song.id) },
@@ -224,9 +221,9 @@ import java.util.Locale
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Jacket(song.id, song.title, model.repository.jackets, Modifier.size(60.dp))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(versionName(song.version), color = Muted, style = MaterialTheme.typography.labelSmall)
-                Text(song.title, color = Ink, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
-                Text(song.artist.ifBlank { matcher.music(song)?.artist.orEmpty() }.ifBlank { "曲师未收录" },
+                AutoScrollingText(versionName(song.version), color = Muted, style = MaterialTheme.typography.labelSmall)
+                AutoScrollingText(song.title, color = Ink, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+                AutoScrollingText(song.artist.ifBlank { matcher.music(song)?.artist.orEmpty() }.ifBlank { "曲师未收录" },
                     color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             val favorite = song.id in state.favorites
@@ -247,7 +244,7 @@ import java.util.Locale
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(chart.difficulty.shortName, color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                AutoScrollingText(chart.difficulty.shortName, color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 DifficultyNumber(chart.level, chart.constant, color = accent, mainSize = 21.sp, fractionSize = 11.sp)
             }
             Column(Modifier.weight(2f), horizontalAlignment = Alignment.End) {
@@ -256,7 +253,7 @@ import java.util.Locale
                 } else {
                     val score = entry.score
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("%,d".format(Locale.ROOT, score.score), color = Ink,
+                        AutoScrollingText("%,d".format(Locale.ROOT, score.score), color = Ink,
                             fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
                         RankBadge(score.rank, MaterialTheme.typography.labelLarge)
                     }
@@ -287,7 +284,7 @@ import java.util.Locale
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(state.scores.user.name, fontWeight = FontWeight.Bold); Text("同步于 ${date(state.scores.updatedAt)}", color = Muted, style = MaterialTheme.typography.labelSmall) }
+                Column(Modifier.weight(1f)) { AutoScrollingText(state.scores.user.name, fontWeight = FontWeight.Bold); AutoScrollingText("同步于 ${date(state.scores.updatedAt)}", color = Muted, style = MaterialTheme.typography.labelSmall) }
                 OutlinedButton(sync, enabled = !state.busy) { Text("同步") }
             }
         }
@@ -303,8 +300,8 @@ import java.util.Locale
                         Spacer(Modifier.height(16.dp))
                         summaries.forEach { summary ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                                Text(summary.era.name, Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelMedium)
-                                Text("${summary.total}  ·  ${summary.count}/30  ·  下限 ${summary.border}", style = MaterialTheme.typography.labelMedium)
+                                AutoScrollingText(summary.era.name, Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelMedium)
+                                AutoScrollingText("${summary.total}  ·  ${summary.count}/30  ·  下限 ${summary.border}", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -312,10 +309,10 @@ import java.util.Locale
                 Text("按 BJMania 规则，每个年代取 30 张合格谱面；与社区参考定数无关。", Modifier.padding(top = 10.dp), color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
-        item { OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("搜索成绩曲名") }, singleLine = true, shape = RoundedCornerShape(14.dp)) }
+        item { OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { AutoScrollingText("搜索成绩曲名") }, singleLine = true, shape = RoundedCornerShape(14.dp)) }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("全部", "IN TARGET", "NOT IN TARGET").forEachIndexed { index, label -> FilterChip(targetFilter == index, { targetFilter = index }, { Text(label) }) }
+                listOf("全部", "IN TARGET", "NOT IN TARGET").forEachIndexed { index, label -> FilterChip(targetFilter == index, { targetFilter = index }, { AutoScrollingText(label) }) }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(eraFilter == null, { eraFilter = null }, { Text("全部年代") })
@@ -345,38 +342,36 @@ import java.util.Locale
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Jacket(song?.id, title, jackets, Modifier.size(46.dp))
+            val jacketSize = with(LocalDensity.current) { 46.sp.toDp().coerceAtLeast(46.dp) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Jacket(song?.id, title, jackets, Modifier.size(jacketSize))
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(listOfNotNull(version, music?.era?.name).joinToString(" · "), Modifier.weight(1f),
-                            color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(buildAnnotatedString {
-                            append("<${difficulty.shortName} ${level ?: "?"}")
-                            withStyle(SpanStyle(fontSize = 10.sp)) { append(difficultySuffix(level, chart?.constant).orEmpty()) }
-                            append(">")
-                        }, color = difficultyColor(difficulty), fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1)
-                    }
-                    Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 19.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(artist.ifBlank { "曲师未收录" }, color = Muted, fontSize = 12.sp, lineHeight = 15.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    AutoScrollingText(listOfNotNull(version, music?.era?.name).joinToString(" · "),
+                        color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                    AutoScrollingText(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 19.sp)
+                    AutoScrollingText(artist.ifBlank { "曲师未收录" }, color = Muted, fontSize = 12.sp, lineHeight = 15.sp)
+                }
+                val accent = difficultyColor(difficulty)
+                Column(Modifier.widthIn(min = 60.dp, max = 86.dp).heightIn(min = jacketSize),
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    DifficultyNumber(level, chart?.constant, color = accent, mainSize = 25.sp, fractionSize = 13.sp)
+                    AutoScrollingText(difficulty.shortName, color = accent, fontSize = 10.sp, lineHeight = 12.sp,
+                        fontWeight = FontWeight.Bold)
                 }
             }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("%,d".format(Locale.ROOT, score.score), color = Ink, fontSize = 18.sp,
+                        AutoScrollingText("%,d".format(Locale.ROOT, score.score), color = Ink, fontSize = 18.sp,
                             lineHeight = 21.sp, fontWeight = FontWeight.Bold)
                         RankBadge(score.rank, MaterialTheme.typography.labelLarge)
                     }
                     ScoreModifiers(entry)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    if (entry.inTarget) Text("IN TARGET", color = Purple, fontWeight = FontWeight.Bold,
+                    if (entry.inTarget) AutoScrollingText("IN TARGET", color = Purple, fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelSmall)
-                    Text(date(score.time * 1000), color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                    AutoScrollingText(date(score.time * 1000), color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
             }
             if (chart == null) Text("尚未关联 3icecream 谱面", color = Muted, style = MaterialTheme.typography.labelSmall)

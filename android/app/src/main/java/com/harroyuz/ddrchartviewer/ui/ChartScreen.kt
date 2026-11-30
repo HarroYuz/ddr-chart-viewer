@@ -50,7 +50,7 @@ import kotlin.math.*
     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Jacket(ref.songId, song?.title.orEmpty(), model.repository.jackets, Modifier.size(48.dp))
         Spacer(Modifier.width(12.dp))
-        Text(song?.title ?: state.chart?.title.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, modifier = Modifier.weight(1f))
+        AutoScrollingText(song?.title ?: state.chart?.title.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
     }
     Text("无音乐谱面播放", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = Muted, style = MaterialTheme.typography.labelSmall)
     if (state.chartLoading) { EmptyState("正在读取谱面…"); return }
@@ -107,9 +107,9 @@ import kotlin.math.*
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("谱面播放器", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("BPM ${"%.1f".format(Locale.ROOT, timeline.bpmAt(position))} · 小节 ${(timeline.beatAt(position).coerceAtLeast(0.0) / 4).toInt() + 1}", color = Muted, fontSize = 11.sp)
+                    AutoScrollingText("BPM ${"%.1f".format(Locale.ROOT, timeline.bpmAt(position))} · 小节 ${(timeline.beatAt(position).coerceAtLeast(0.0) / 4).toInt() + 1}", color = Muted, fontSize = 11.sp)
                 }
-                TextButton({ playing = false; position = timeline.start }, contentPadding = PaddingValues(0.dp), modifier = Modifier.width(38.dp)) { Text("重置", fontSize = 11.sp) }
+                TextButton({ playing = false; position = timeline.start }, contentPadding = PaddingValues(0.dp), modifier = Modifier.width(38.dp)) { AutoScrollingText("重置", fontSize = 11.sp) }
                 TextButton({
                     playing = false
                     val beat = timeline.beatAt(position)
@@ -122,8 +122,8 @@ import kotlin.math.*
                     contentPadding = PaddingValues(0.dp), modifier = Modifier.width(34.dp).semantics { contentDescription = "下一小节" }) { Text("›|", fontSize = 18.sp) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${clock(position)} / ${clock(timeline.duration)}", color = Muted, fontSize = 10.sp)
-                Text("${chart.notes.size} 音符 · 拖动谱面定位", color = Muted, fontSize = 10.sp)
+                AutoScrollingText("${clock(position)} / ${clock(timeline.duration)}", color = Muted, fontSize = 10.sp)
+                AutoScrollingText("${chart.notes.size} 音符 · 拖动谱面定位", color = Muted, fontSize = 10.sp)
             }
             Slider(value = position.toFloat().coerceIn(timeline.start.toFloat(), timeline.duration.toFloat()), onValueChange = { playing = false; position = it.toDouble() },
                 valueRange = timeline.start.toFloat()..timeline.duration.toFloat(), modifier = Modifier.height(32.dp))

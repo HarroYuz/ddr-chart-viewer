@@ -64,7 +64,7 @@ internal fun PlayerNumberControl(
             }
             .clickable { input = value; invalid = false; editing = true },
         contentAlignment = Alignment.Center,
-    ) { Text(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+    ) { AutoScrollingText(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
     TextButton(onClick = onIncrease, modifier = Modifier.size(32.dp), contentPadding = PaddingValues(0.dp)) {
         Text("+", color = Purple, fontSize = 20.sp)
     }

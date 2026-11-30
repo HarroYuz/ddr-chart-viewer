@@ -64,7 +64,7 @@ fun difficultyColor(difficulty: Difficulty) = when (difficulty) {
         } else {
             Spacer(Modifier.width(8.dp))
         }
-        Text(title, color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        AutoScrollingText(title, color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         actions()
     }
 }

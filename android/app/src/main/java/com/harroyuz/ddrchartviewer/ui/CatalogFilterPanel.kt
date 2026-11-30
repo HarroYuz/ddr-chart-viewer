@@ -11,7 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harroyuz.ddrchartviewer.domain.*
@@ -43,7 +42,7 @@ internal fun CatalogFilterPanel(filter: CatalogFilter, change: (CatalogFilter) -
         }
         if (section.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("可多选，未选时不限", Modifier.weight(1f), color = Muted, fontSize = 11.sp)
+                AutoScrollingText("可多选，未选时不限", Modifier.weight(1f), color = Muted, fontSize = 11.sp)
                 Choice("不限", false) {
                     change(when (section) {
                         "整数" -> filter.copy(levels = emptySet())
@@ -87,7 +86,7 @@ internal fun CatalogFilterPanel(filter: CatalogFilter, change: (CatalogFilter) -
         shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, if (selected) Purple else Outline),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
         Box(Modifier.padding(horizontal = 5.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (selected) Purple else Ink, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AutoScrollingText(label, color = if (selected) Purple else Ink, fontSize = 11.sp)
         }
     }
 }
@@ -95,12 +94,12 @@ internal fun CatalogFilterPanel(filter: CatalogFilter, change: (CatalogFilter) -
 @Composable internal fun CatalogSortControls(order: CatalogOrder, descending: Boolean, choose: (CatalogOrder) -> Unit, reverse: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
-        TextButton({ menu = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("排序 · ${order.label} ▾", fontSize = 12.sp) }
+        TextButton({ menu = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { AutoScrollingText("排序 · ${order.label} ▾", fontSize = 12.sp) }
         DropdownMenu(menu, { menu = false }) {
             CatalogOrder.entries.forEach { candidate ->
                 DropdownMenuItem({ Text(candidate.label, color = if (candidate == order) Purple else Ink) }, { choose(candidate); menu = false })
             }
         }
     }
-    TextButton(reverse, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (descending) "↓ 降序" else "↑ 升序", fontSize = 12.sp) }
+    TextButton(reverse, contentPadding = PaddingValues(horizontal = 4.dp)) { AutoScrollingText(if (descending) "↓ 降序" else "↑ 升序", fontSize = 12.sp) }
 }

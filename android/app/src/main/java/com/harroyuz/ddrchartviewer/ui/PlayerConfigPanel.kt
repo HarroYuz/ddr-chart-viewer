@@ -39,9 +39,9 @@ internal fun PlayerConfigPanel(
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
         .background(MaterialTheme.colorScheme.surface).border(1.dp, Outline, RoundedCornerShape(10.dp))) {
         Row(Modifier.fillMaxWidth().clickable { onExpanded(!expanded) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (expanded) "播放器配置" else settings.summary(mode), color = if (expanded) Ink else Muted,
+            AutoScrollingText(if (expanded) "播放器配置" else settings.summary(mode), color = if (expanded) Ink else Muted,
                 fontSize = 11.sp, modifier = Modifier.weight(1f))
-            Text(if (expanded) "收起 ▼" else "设置 ▲", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+            AutoScrollingText(if (expanded) "收起 ▼" else "设置 ▲", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
         }
         AnimatedVisibility(expanded) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp)) {
@@ -62,7 +62,7 @@ internal fun PlayerConfigPanel(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("谱面区域高度", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    AutoScrollingText("谱面区域高度", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     PlayerNumberControl("谱面区域高度（200～1000，步长 1）", settings.fieldHeight.toString(), false,
                         onValue = { text -> text.toIntOrNull()?.takeIf { it in 200..1000 }?.let { onChange(settings.copy(fieldHeight = it)); true } ?: false },
                         onDecrease = { onChange(settings.copy(fieldHeight = settings.fieldHeight - 1)) },
@@ -89,5 +89,5 @@ internal fun PlayerConfigPanel(
 }
 
 @Composable private fun Choice(label: String, selected: Boolean, action: () -> Unit) {
-    FilterChip(selected, action, { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold) })
+    FilterChip(selected, action, { AutoScrollingText(label, fontSize = 11.sp, fontWeight = FontWeight.Bold) })
 }

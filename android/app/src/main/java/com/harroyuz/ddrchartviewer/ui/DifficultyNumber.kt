@@ -22,10 +22,11 @@ internal fun difficultySuffix(level: Int?, constant: Double?): String? {
     level: Int?, constant: Double?, modifier: Modifier = Modifier,
     color: Color = Ink, mainSize: TextUnit = 23.sp, fractionSize: TextUnit = 12.sp,
 ) {
-    Text(buildAnnotatedString {
+    val label = buildAnnotatedString {
         withStyle(SpanStyle(fontSize = mainSize, fontWeight = FontWeight.Bold)) { append(level?.toString() ?: "?") }
         difficultySuffix(level, constant)?.let { suffix ->
             withStyle(SpanStyle(fontSize = fractionSize, fontWeight = FontWeight.SemiBold)) { append(suffix) }
         }
-    }, modifier = modifier, color = color, maxLines = 1)
+    }
+    Text(label, modifier = modifier.scrollOverflowText(label.text), color = color, maxLines = 1, softWrap = false)
 }

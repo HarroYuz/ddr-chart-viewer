@@ -3,7 +3,6 @@ package com.harroyuz.ddrchartviewer.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,12 +39,12 @@ private val flareMedals = intArrayOf(
         ComboLabel(score.clearKind, MaterialTheme.typography.labelSmall)
         if (score.flare in 1..10) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("FLARE", color = Muted, style = MaterialTheme.typography.labelSmall)
+                AutoScrollingText("FLARE", color = Muted, style = MaterialTheme.typography.labelSmall)
                 FlareBadge(score.flare)
             }
         } else {
-            Text("FLARE ${ScoreLabels.flare(score.flare)}", color = Muted, style = MaterialTheme.typography.labelSmall)
+            AutoScrollingText("FLARE ${ScoreLabels.flare(score.flare)}", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
-        Text("Skill ${entry.skill ?: "—"}", color = Muted, style = MaterialTheme.typography.labelSmall)
+        AutoScrollingText("Skill ${entry.skill ?: "—"}", color = Muted, style = MaterialTheme.typography.labelSmall)
     }
 }

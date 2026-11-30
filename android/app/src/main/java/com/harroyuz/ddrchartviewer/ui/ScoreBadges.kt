@@ -49,7 +49,7 @@ private val mfc = Brush.horizontalGradient(listOf(
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     BasicText(label,
-        modifier = modifier.padding(horizontal = 1.dp).drawWithContent {
+        modifier = modifier.scrollOverflowText(label).padding(horizontal = 1.dp).drawWithContent {
             layout?.let { result ->
                 val strokeWidth = result.layoutInput.style.fontSize.toPx() * .16f
                 drawText(result, brush = outline, drawStyle = Stroke(width = strokeWidth, join = StrokeJoin.Round))
@@ -64,7 +64,7 @@ private val mfc = Brush.horizontalGradient(listOf(
     val label = ScoreLabels.rank(rank)
     val resource = gradeIcons.getOrNull(rank)
     if (resource == null) {
-        Text(label, color = Muted, style = style)
+        AutoScrollingText(label, color = Muted, style = style)
         return
     }
     val painter = painterResource(resource)
@@ -79,7 +79,7 @@ private val mfc = Brush.horizontalGradient(listOf(
 @Composable internal fun ComboLabel(clearKind: Int, style: TextStyle, compact: Boolean = false) {
     val combo = ScoreLabels.combo(clearKind)
     if (combo == null) {
-        if (!compact) Text(ScoreLabels.clear(clearKind), color = Muted, style = style)
+        if (!compact) AutoScrollingText(ScoreLabels.clear(clearKind), color = Muted, style = style)
         return
     }
     val brush = when (clearKind) {
