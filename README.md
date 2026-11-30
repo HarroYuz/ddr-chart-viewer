@@ -8,7 +8,7 @@
 
 - **曲库**：从 [3icecream 难度表](https://3icecream.com/difficulty_list/15) 及其共享曲目数据解析曲名、别名、版本、删除状态、等级与参考定数，覆盖 SP / DP、Lv.1–19。
 - **参考定数**：显示原站的「等级 + tier」，例如大号 `11` 与同一基线的小号 `.05` 合为 `11.05`；`tier = 1` 或未收录时只显示整数等级。小数只是社区难度参考，不是官方定数，也不参与 Skill 计算。
-- **曲库界面**：曲目卡片展示曲绘、曲名与曲师，右上角可收藏。难度数字下方用一行显示 Flare 徽章、连击等级（FC、GFC、PFC 或 MFC）和成绩评级。评级按字母档着色，加减号沿用该档颜色。FC 为青蓝、GFC 为绿、PFC 为金黄、MFC 为彩虹渐变。[DDR WORLD 结算示例](https://p.eagate.573.jp/game/ddr/ddrworld/images/howto/11_result.jpg) · [评级与 Combo 色系参考](https://github.com/sameascopy/DDR-WORLD-THEME/tree/main/Graphics/Grade)。Flare 徽章配色参考 [DDR WORLD 官方图例](https://p.eagate.573.jp/game/ddr/ddrworld/images/event/event_dan_rank/danrank_flare_head_image.png)。
+- **曲库界面**：曲目卡片展示曲绘、曲名与曲师，右上角可收藏。难度下方同一行显示六角 Flare 徽章、连击等级和成绩评级。Flare I–IX 使用各自的徽章色，EX 为彩虹色。评级使用独立字标，A+、A、A− 为红色。FC 为青蓝、GFC 为绿、PFC 为金黄、MFC 为彩虹渐变。
 - **BJMania**：应用内 WebView 登录，同步 DDR 分数、评级、Clear、达成时间、Flare 等级。登录会话沿用参考项目的持久 Cookie、CSRF 与一次认证恢复机制。
 - **Skill**：复现 BJMania 的 Flare Skill 对照表、Skill 等级、年代分组、对象曲选择与下限；支持 ALL / IN TARGET / NOT IN TARGET 筛选。SP、DP 独立统计，每种模式最多 90 张对象谱面。
 - **播放器**：原生 Canvas 渲染 4 / 8 轨道，支持 BPM 变化、STOP、DELAY、长按、Roll、Shock、播放/暂停、进度拖动、谱面拖动、前后小节、Real Speed、Speed Rate、Mirror、Reverse、DP Flip 与 Constant 定时淡入。
@@ -108,6 +108,8 @@ android/app/src/main/java/com/harroyuz/ddrchartviewer/
 ## 数据与许可
 
 源代码沿用 IIDX Chart Viewer 的 [GNU GPL v3 LICENSE](LICENSE)。参考项目的 Gradle wrapper 和 BJMania 会话实现经过复用与适配。
+
+Flare 徽章改编自 [DDR A3 主题的选曲徽章](https://github.com/broidmode/DDR-A3-THEME/tree/feature/A3-final/Graphics/MusicWheelItem%20Song%20NormalPart/flare)，I–IX 的配色对照 [KONAMI 的 DDR WORLD Flare 图例](https://p.eagate.573.jp/game/ddr/ddrworld/images/event/event_dan_rank/danrank_flare_head_image.png)。成绩字标采用 [DDR WORLD 社区主题的选曲字形](https://github.com/sameascopy/DDR-WORLD-THEME/tree/main/Graphics/ScreenSelectMusic)，为移动端调整了字色和透明边距。以上图形素材的权利归各自权利人。
 
 曲名、曲绘、谱面、成绩及第三方网站内容属于各自权利人，不因源码许可证而改变许可。应用运行时从 [3icecream](https://3icecream.com) 与 [BJMania](https://u.bjmania.com) 读取所需数据，不将个人成绩上传到其他服务；关闭了系统云备份和设备迁移数据提取。退出登录会清除应用中的成绩快照与 BJMania 会话，公开曲库、曲绘和收藏保留。
 

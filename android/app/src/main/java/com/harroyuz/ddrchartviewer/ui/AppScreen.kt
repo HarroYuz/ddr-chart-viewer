@@ -200,7 +200,7 @@ import java.util.Locale
                         val labelSize = when { width < 52.dp -> 7.sp; width < 56.dp -> 8.sp; else -> 9.sp }
                         val labelStyle = TextStyle(fontSize = labelSize, lineHeight = 11.sp, letterSpacing = 0.sp)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            if (score != null && score.flare in 1..10) FlareBadge(score.flare, labelSize)
+                            if (score != null && score.flare in 1..10) FlareBadge(score.flare, height = labelSize * 1.8f)
                             Spacer(Modifier.weight(1f))
                             if (score != null) ComboLabel(score.clearKind, labelStyle, compact = true)
                             Spacer(Modifier.weight(1f))
