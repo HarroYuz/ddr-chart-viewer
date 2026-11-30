@@ -260,23 +260,7 @@ import java.util.Locale
         }
         if (skillPage) {
             item {
-                val summaries = state.summaries.filter { it.mode == state.mode }
-                Card(colors = CardDefaults.cardColors(containerColor = Purple.copy(alpha = .1f))) {
-                    Column(Modifier.padding(20.dp).fillMaxWidth()) {
-                        Text("${state.mode} FLARE SKILL", color = Purple, letterSpacing = 2.sp, style = MaterialTheme.typography.labelMedium)
-                        Text("${summaries.sumOf { it.total }}", fontSize = 44.sp, fontWeight = FontWeight.Black)
-                        Text(SkillRank.name(summaries.sumOf { it.total }), color = Purple, fontWeight = FontWeight.Bold)
-                        Text("${summaries.sumOf { it.count }} / 90 张对象谱面", color = Muted)
-                        Spacer(Modifier.height(16.dp))
-                        summaries.forEach { summary ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                                AutoScrollingText(summary.era.name, Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelMedium)
-                                AutoScrollingText("${summary.total}  ·  ${summary.count}/30  ·  下限 ${summary.border}", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
-                Text("按 BJMania 规则，每个年代取 30 张合格谱面；与社区参考定数无关。", Modifier.padding(top = 10.dp), color = Muted, style = MaterialTheme.typography.bodySmall)
+                SkillSummaryCard(state.mode, state.summaries.filter { it.mode == state.mode })
             }
         }
         item("filters") { ListFilters(state, search, { search = it }, filter, { filter = it }) }
@@ -286,6 +270,38 @@ import java.util.Locale
         if (visible.isEmpty()) item { EmptyState("暂无符合筛选的成绩", "可切换 SP/DP 或重新同步") }
         items(visible, key = { it.score.key }) { entry ->
             ScoreCard(entry, matcher.song(entry), matcher.chart(entry), jackets, open)
+        }
+    }
+}
+
+@Composable private fun SkillSummaryCard(mode: PlayMode, summaries: List<SkillSummary>) {
+    val total = summaries.sumOf { it.total }
+    Card(colors = CardDefaults.cardColors(containerColor = Purple.copy(alpha = .1f))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                AutoScrollingText("$mode FLARE SKILL", color = Purple, fontSize = 10.sp, lineHeight = 14.sp)
+                AutoScrollingText(total.toString(), color = Ink, fontSize = 30.sp, lineHeight = 33.sp, fontWeight = FontWeight.Black)
+                AutoScrollingText(SkillRank.name(total), color = Purple, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.weight(1.9f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                SkillSummaryColumn("类别", summaries, Modifier.weight(1.4f), Alignment.Start) { it.era.name }
+                SkillSummaryColumn("总分", summaries, Modifier.weight(1.2f)) { it.total.toString() }
+                SkillSummaryColumn("个数", summaries, Modifier.weight(.8f)) { it.count.toString() }
+                SkillSummaryColumn("下限", summaries, Modifier.weight(.9f)) { it.border.toString() }
+            }
+        }
+    }
+}
+
+@Composable private fun SkillSummaryColumn(
+    label: String, summaries: List<SkillSummary>, modifier: Modifier,
+    alignment: Alignment.Horizontal = Alignment.End, value: (SkillSummary) -> String,
+) {
+    Column(modifier, horizontalAlignment = alignment, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        AutoScrollingText(label, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+        summaries.forEach { summary ->
+            AutoScrollingText(value(summary), color = Ink, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
