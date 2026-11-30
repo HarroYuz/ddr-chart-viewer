@@ -204,7 +204,7 @@ import java.util.Locale
                             Spacer(Modifier.weight(1f))
                             if (score != null) ComboLabel(score.clearKind, labelStyle, compact = true)
                             Spacer(Modifier.weight(1f))
-                            if (score != null && score.rank in 0..15) RankBadge(score.rank, labelStyle, compact = true)
+                            if (score != null && score.rank in 0..15) RankBadge(score.rank, labelStyle)
                         }
                     }
                 }

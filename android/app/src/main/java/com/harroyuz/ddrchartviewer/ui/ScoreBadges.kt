@@ -1,21 +1,26 @@
 package com.harroyuz.ddrchartviewer.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.harroyuz.ddrchartviewer.domain.ScoreLabels
 
-private val scoreBadgeShape = RoundedCornerShape(2.dp)
+private val whiteInk = SolidColor(Color.White)
+private val darkOutline = SolidColor(Color(0xFF27303B))
 private fun metal(light: Long, dark: Long) = Brush.verticalGradient(listOf(Color(light), Color(dark)))
 private val gold = metal(0xFFA56D00, 0xFF684000)
 private val silver = metal(0xFF727984, 0xFF393D46)
@@ -44,12 +49,28 @@ private val mfc = Brush.horizontalGradient(listOf(
     Color(0xFF7DEAFF), Color(0xFFACF6B7), Color(0xFFFFED91), Color(0xFFFFAAEC),
 ))
 
-@Composable internal fun RankBadge(rank: Int, style: TextStyle, compact: Boolean = false) {
-    val background = rankBrush(rank)
-    val modifier = if (background == null) Modifier else Modifier.background(background, scoreBadgeShape)
-        .padding(horizontal = if (compact) 1.dp else 4.dp)
-    Text(ScoreLabels.rank(rank), modifier, style = style, fontWeight = FontWeight.Bold,
-        color = if (background == null) Muted else Color.White, maxLines = 1)
+// Stroke and fill the same laid-out glyphs, keeping one measured label and one accessibility node.
+@Composable internal fun OutlinedScoreText(
+    label: String, style: TextStyle, fill: Brush, outline: Brush, modifier: Modifier = Modifier,
+) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    BasicText(label,
+        modifier = modifier.padding(horizontal = 1.dp).drawWithContent {
+            layout?.let { result ->
+                val strokeWidth = result.layoutInput.style.fontSize.toPx() * .16f
+                drawText(result, brush = outline, drawStyle = Stroke(width = strokeWidth, join = StrokeJoin.Round))
+            }
+            drawContent()
+        },
+        style = LocalTextStyle.current.merge(style).copy(brush = fill, fontWeight = FontWeight.Bold),
+        maxLines = 1, onTextLayout = { layout = it })
+}
+
+@Composable internal fun RankBadge(rank: Int, style: TextStyle) {
+    val label = ScoreLabels.rank(rank)
+    val outline = rankBrush(rank)
+    if (outline == null) Text(label, color = Muted, style = style)
+    else OutlinedScoreText(label, style, whiteInk, outline)
 }
 
 @Composable internal fun ComboLabel(clearKind: Int, style: TextStyle, compact: Boolean = false) {
@@ -64,8 +85,5 @@ private val mfc = Brush.horizontalGradient(listOf(
         9 -> pfc
         else -> mfc
     }
-    BasicText(if (compact) combo else ScoreLabels.clear(clearKind),
-        modifier = Modifier.background(Color(0xFF22252D), scoreBadgeShape)
-            .padding(horizontal = if (compact) 1.dp else 4.dp),
-        style = style.copy(brush = brush, fontWeight = FontWeight.Bold), maxLines = 1)
+    OutlinedScoreText(if (compact) combo else ScoreLabels.clear(clearKind), style, brush, darkOutline)
 }

@@ -1,8 +1,6 @@
 package com.harroyuz.ddrchartviewer.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -10,10 +8,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,15 +26,17 @@ private val medals = listOf(
     Color(0xFF686970), Color(0xFFD9DADE), Color(0xFF24232B),
 )
 private val rainbow = Brush.horizontalGradient(listOf(Color(0xFF82E2EC), Color(0xFFFFE675), Color(0xFFEE9BE8)))
-private val badgeShape = RoundedCornerShape(3.dp)
+private val flareInks = medals.map(::SolidColor)
+private val flareOutlines = medals.map { SolidColor(if (it.luminance() < .179f) Color.White else Color(0xFF27303B)) }
+private val exOutline = SolidColor(Color(0xFF27303B))
 
 @Composable internal fun FlareBadge(level: Int, labelSize: TextUnit = 10.sp) {
-    val color = medals.getOrNull(level - 1)
-    if (color == null && level != 10) return
-    val badge = if (color == null) Modifier.background(rainbow, badgeShape) else Modifier.background(color, badgeShape)
-    Text(ScoreLabels.flare(level), modifier = badge.padding(horizontal = 2.dp).semantics { contentDescription = "Flare ${ScoreLabels.flare(level)}" },
-        color = if (color != null && color.luminance() < .179f) Color.White else Color.Black,
-        fontSize = labelSize, lineHeight = 12.sp, letterSpacing = 0.sp, maxLines = 1, fontWeight = FontWeight.Bold)
+    if (level !in 1..10) return
+    val label = ScoreLabels.flare(level)
+    OutlinedScoreText(label, TextStyle(fontSize = labelSize, lineHeight = 12.sp, letterSpacing = 0.sp),
+        fill = flareInks.getOrNull(level - 1) ?: rainbow,
+        outline = flareOutlines.getOrNull(level - 1) ?: exOutline,
+        modifier = Modifier.semantics { contentDescription = "Flare $label" })
 }
 
 @Composable internal fun ScoreModifiers(entry: SkillEntry, alignEnd: Boolean = false) {
