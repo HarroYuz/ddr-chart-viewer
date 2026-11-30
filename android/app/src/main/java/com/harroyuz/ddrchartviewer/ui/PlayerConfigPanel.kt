@@ -9,7 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,7 +35,6 @@ internal fun PlayerConfigPanel(
     onChange: (PlayerSettings) -> Unit, onRotaryStart: (PlayerNumber, Offset) -> Unit,
     onRotaryMove: (Offset) -> Unit, onRotaryEnd: () -> Unit, modifier: Modifier = Modifier,
 ) {
-    var chooseMode by remember { mutableStateOf(false) }
     val useRealSpeed = settings.speedMode == SpeedMode.REAL_SPEED
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
         .background(MaterialTheme.colorScheme.surface).border(1.dp, Outline, RoundedCornerShape(10.dp))) {
@@ -47,18 +46,10 @@ internal fun PlayerConfigPanel(
         AnimatedVisibility(expanded) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("流速", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Box {
-                        TextButton({ chooseMode = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                            Text(if (useRealSpeed) "Real Speed ▾" else "Speed Rate ▾", fontSize = 12.sp)
-                        }
-                        DropdownMenu(chooseMode, { chooseMode = false }) {
-                            SpeedMode.entries.forEach { mode ->
-                                DropdownMenuItem(text = { Text(if (mode == SpeedMode.REAL_SPEED) "Real Speed" else "Speed Rate") },
-                                    onClick = { onChange(settings.copy(speedMode = mode)); chooseMode = false })
-                            }
-                        }
-                    }
+                    Choice("Real Speed", useRealSpeed) { onChange(settings.copy(speedMode = SpeedMode.REAL_SPEED)) }
+                    Spacer(Modifier.width(4.dp))
+                    Choice("Speed Rate", !useRealSpeed) { onChange(settings.copy(speedMode = SpeedMode.HI_SPEED)) }
+                    Spacer(Modifier.weight(1f))
                     PlayerNumberControl(
                         label = if (useRealSpeed) "Real Speed（10～2000，步长 1）" else "Speed Rate（0.25～8.00，步长 0.01×）",
                         value = if (useRealSpeed) settings.realSpeed.toString() else String.format(Locale.ROOT, "%.2f", settings.speed),
