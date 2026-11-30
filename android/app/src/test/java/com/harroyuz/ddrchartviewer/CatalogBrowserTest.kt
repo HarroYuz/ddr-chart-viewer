@@ -132,6 +132,16 @@ class CatalogBrowserTest {
         assertEquals("未知版本", bjmVersionName(null))
     }
 
+    @Test fun collapsedSummaryTracksEveryAppliedFilterAndCompactsOnlyCompleteSeries() {
+        assertEquals("", CatalogFilter().appliedSummary("  "))
+        val filter = CatalogFilter(levels = setOf(14, 12), tiers = setOf(5), versions = (17..20).toSet() + 13,
+            searchTitles = false, flares = setOf(9), ranks = setOf(1), combos = setOf(8),
+            favorite = FilterState.NO, active = FilterState.YES, target = FilterState.YES)
+        assertEquals("关键词「TAG」 · 搜索范围 曲师 · 难度 12、14 · 定数 .05 · 版本 GOLD、X3 · FLARE IX · 评级 AA+ · COMBO GFC · 未收藏 · 稼动中 · IN TARGET",
+            filter.appliedSummary(" TAG "))
+        assertEquals("版本 WORLD、A3", CatalogFilter(versions = setOf(19, 20)).appliedSummary(""))
+    }
+
     @Test fun detailArtistUsesSongCreditAndDecodesEntities() {
         assertEquals("A & B", IceCreamParser.songArtist("<span class='sp-artist'>A &amp; B</span>"))
         assertEquals("", IceCreamParser.songArtist("<title>song</title>"))

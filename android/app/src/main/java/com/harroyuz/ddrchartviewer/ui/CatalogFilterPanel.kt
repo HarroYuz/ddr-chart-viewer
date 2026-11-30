@@ -58,6 +58,16 @@ internal fun ListFilters(state: AppState, search: String, setSearch: (String) ->
                 (catalogVersions.values.flatten() + state.catalog?.songs.orEmpty().map { it.version }).distinct().sortedDescending()
             }
             CatalogFilterPanel(filter, change, tiers, versions) { setSearch(""); change(CatalogFilter()) }
+        } else {
+            val summary = remember(filter, search) { filter.appliedSummary(search) }
+            if (summary.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { filtersExpanded = true }
+                    .padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("已筛选", color = Purple, style = MaterialTheme.typography.labelSmall)
+                    AutoScrollingText(summary, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.labelSmall)
+                }
+            }
         }
     }
 }
@@ -66,15 +76,17 @@ internal fun ListFilters(state: AppState, search: String, setSearch: (String) ->
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     Column(Modifier.fillMaxWidth().heightIn(max = windowHeight * .40f).verticalScroll(rememberScrollState()).padding(bottom = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         FilterRow("搜索范围") {
-            Choice("曲名", f.searchTitles) { change(f.copy(searchTitles = !f.searchTitles)) }
-            Choice("曲师", f.searchArtists) { change(f.copy(searchArtists = !f.searchArtists)) }
-            Spacer(Modifier.weight(1f))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val button = Modifier.weight(1f, fill = false).width(76.dp)
+                Choice("曲名", f.searchTitles, button) { change(f.copy(searchTitles = !f.searchTitles)) }
+                Choice("曲师", f.searchArtists, button) { change(f.copy(searchArtists = !f.searchArtists)) }
+            }
             Choice("重置", tint = MaterialTheme.colorScheme.error, click = reset)
         }
         FilterRow("难度") {
             FilterMenu("难度", f.levels, (1..19).toList(), 5, Modifier.weight(1f), Int::toString) { change(f.copy(levels = it)) }
             FilterMenu("定数", f.tiers, tiers, 5, Modifier.weight(1f),
-                { if (it == NO_TIER) "无定数" else "." + it.toString().padStart(2, '0') }) { change(f.copy(tiers = it)) }
+                ::tierLabel) { change(f.copy(tiers = it)) }
         }
         FilterRow("版本") {
             FilterMenu("版本", f.versions, versions, 3, Modifier.weight(1f), ::versionName, header = {
@@ -92,11 +104,11 @@ internal fun ListFilters(state: AppState, search: String, setSearch: (String) ->
         }
         FilterRow("成绩") {
             FilterMenu("FLARE", f.flares, (0..10).toList() + NO_SCORE, 4, Modifier.weight(1f),
-                { if (it == NO_SCORE) "无成绩" else ScoreLabels.flare(it) }) { change(f.copy(flares = it)) }
+                ::flareLabel) { change(f.copy(flares = it)) }
             FilterMenu("评级", f.ranks, (0..15).toList() + NO_SCORE, 4, Modifier.weight(1f),
-                { if (it == NO_SCORE) "无成绩" else ScoreLabels.rank(it) }) { change(f.copy(ranks = it)) }
+                ::rankLabel) { change(f.copy(ranks = it)) }
             FilterMenu("COMBO", f.combos, listOf(0, 7, 8, 9, 10, NO_SCORE), 3, Modifier.weight(1f),
-                { if (it == NO_SCORE) "无成绩" else ScoreLabels.combo(it) ?: "无 FC" }) { change(f.copy(combos = it)) }
+                ::comboLabel) { change(f.copy(combos = it)) }
         }
         FilterRow("状态") {
             StatusChoice("收藏", "已收藏", "未收藏", f.favorite) { change(f.copy(favorite = it)) }
