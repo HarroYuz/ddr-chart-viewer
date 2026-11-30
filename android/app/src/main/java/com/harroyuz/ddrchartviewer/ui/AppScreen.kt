@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -45,7 +46,7 @@ import java.util.Locale
     val song = state.catalog?.songs?.find { it.id == songId }
     val matcher = remember(state.catalog, state.scores?.music) { CatalogMatcher(state.catalog?.songs.orEmpty(), state.scores?.music.orEmpty()) }
     val entriesByKey = remember(state.entries) { state.entries.associateBy { it.score.key } }
-    val catalogScreenState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val listScreenState = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); model.dismissMessage() } }
     val pages = listOf("曲库" to "▤", "成绩" to "◈", "Skill" to "✧", "设置" to "☷")
@@ -87,8 +88,10 @@ import java.util.Locale
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (song != null) SongDetail(song, state, matcher, entriesByKey, model)
                 else when (tab) {
-                    0 -> catalogScreenState.SaveableStateProvider("catalog") { CatalogScreen(state, model, matcher, entriesByKey) { songId = it } }
-                    1, 2 -> ScoreScreen(state, tab == 2, matcher, model.repository.jackets, login, model::syncScores) { ref -> songId = ref.songId; model.openChart(ref) }
+                    0 -> listScreenState.SaveableStateProvider("catalog") { CatalogScreen(state, model, matcher, entriesByKey) { songId = it } }
+                    1, 2 -> listScreenState.SaveableStateProvider(if (tab == 2) "skill" else "scores") {
+                        ScoreScreen(state, tab == 2, matcher, model.repository.jackets, login, model::syncScores, model::openChart)
+                    }
                     else -> SettingsScreen(state, model, login)
                 }
             }
