@@ -179,7 +179,7 @@ import java.util.Locale
     val gap = 4.dp
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val count = charts.size.coerceAtLeast(1)
-        val width = ((maxWidth - gap * (count - 1)) / count).coerceIn(48.dp, 58.dp)
+        val width = ((maxWidth - gap * (count - 1)) / count).coerceIn(48.dp, 64.dp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
             charts.forEach { chart ->
                 val color = difficultyColor(chart.difficulty)
@@ -189,17 +189,20 @@ import java.util.Locale
                     modifier = Modifier.width(width).semantics {
                         contentDescription = "${chart.mode} ${chart.difficulty.shortName} ${chart.level}${difficultySuffix(chart.level, chart.constant).orEmpty()}"
                     }) {
-                    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 3.dp, vertical = 3.dp),
+                    Column(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 2.dp, vertical = 2.dp),
                         verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
                         DifficultyNumber(chart.level, chart.constant, color = color, mainSize = 21.sp, fractionSize = 11.sp)
-                        score?.let { ScoreLabels.combo(it.clearKind) }?.let { combo ->
-                            Text(combo, color = Ink, fontSize = 10.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold)
-                        }
+                        val labelSize = if (width < 56.dp) 8.sp else 9.sp
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            if (score != null && score.flare in 1..10) FlareBadge(score.flare)
+                            if (score != null && score.flare in 1..10) FlareBadge(score.flare, labelSize)
+                            Spacer(Modifier.weight(1f))
+                            score?.let { ScoreLabels.combo(it.clearKind) }?.let { combo ->
+                                Text(combo, color = Ink, fontSize = labelSize, lineHeight = 11.sp,
+                                    letterSpacing = 0.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                             Spacer(Modifier.weight(1f))
                             if (score != null && score.rank in 0..15) Text(ScoreLabels.rank(score.rank), color = Ink,
-                                fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                fontSize = labelSize, lineHeight = 11.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }

@@ -8,7 +8,7 @@
 
 - **曲库**：从 [3icecream 难度表](https://3icecream.com/difficulty_list/15) 及其共享曲目数据解析曲名、别名、版本、删除状态、等级与参考定数，覆盖 SP / DP、Lv.1–19。
 - **参考定数**：显示原站的「等级 + tier」，例如大号 `11` 与同一基线的小号 `.05` 合为 `11.05`；`tier = 1` 或未收录时只显示整数等级。小数只是社区难度参考，不是官方定数，也不参与 Skill 计算。
-- **曲库界面**：曲目卡片展示曲绘、曲名与曲师，右上角可收藏。每个难度单独显示连击等级（FC、GFC、PFC 或 MFC），左下角按 Flare 等级显示对应颜色的徽章，右下角显示成绩评级。Flare 徽章配色参考 [DDR WORLD 官方图例](https://p.eagate.573.jp/game/ddr/ddrworld/images/event/event_dan_rank/danrank_flare_head_image.png)。
+- **曲库界面**：曲目卡片展示曲绘、曲名与曲师，右上角可收藏。难度数字下方用一行显示 Flare 徽章、连击等级（FC、GFC、PFC 或 MFC）和成绩评级。Flare 徽章配色参考 [DDR WORLD 官方图例](https://p.eagate.573.jp/game/ddr/ddrworld/images/event/event_dan_rank/danrank_flare_head_image.png)。
 - **BJMania**：应用内 WebView 登录，同步 DDR 分数、评级、Clear、达成时间、Flare 等级。登录会话沿用参考项目的持久 Cookie、CSRF 与一次认证恢复机制。
 - **Skill**：复现 BJMania 的 Flare Skill 对照表、Skill 等级、年代分组、对象曲选择与下限；支持 ALL / IN TARGET / NOT IN TARGET 筛选。SP、DP 独立统计，每种模式最多 90 张对象谱面。
 - **播放器**：原生 Canvas 渲染 4 / 8 轨道，支持 BPM 变化、STOP、DELAY、长按、Roll、Shock、播放/暂停、进度拖动、谱面拖动、前后小节、Hi-Speed、慢速播放、Mirror、Reverse、DP Flip、FHS 开局绿字与 Constant 定时淡入。
@@ -55,7 +55,7 @@ Android 的省电策略可能延后后台任务，因此「每天更新」是周
 - Skill 使用 BJMania 的 **整数等级 / Flare 查表值**。CLASSIC 为 BJM `series <= 13`，WHITE 为 `14..17`，GOLD 为 `>=18`。
 - 每个模式、每个年代按 Skill、分数、达成时间依次降序，在 `clear_kind >= 3` 的成绩中取前 30 张。完全同分同时间时以曲目 ID 和谱面槽位保持稳定顺序。
 - 未知 Flare、缺少音乐数据库记录或未知等级保留在成绩列表中，但不猜测 Skill。相同谱面重复记录不会占用多个对象曲名额。
-- 曲名经 HTML 实体解码、NFKC 和大小写/空白规范化后作唯一匹配；展示在谱面上的成绩还要求等级一致。模糊匹配不自动绑定，未关联成绩仍可查看。等级一致不能证明两个来源的音符编排完全相同。
+- 曲名经 HTML 实体解码、NFKC 和大小写/空白规范化后匹配。同名曲按曲师和完整的 SP / DP 等级列表区分，能确定唯一版本后才关联。展示在谱面上的成绩还要求该谱面的整数等级一致。模糊匹配不自动绑定，未关联成绩仍可查看。等级一致不能证明两个来源的音符编排完全相同。
 
 Skill 与 IN TARGET 是按 BJMania 前端规则本地重建的结果，不是独立的官方 Skill API。规则来源、字段映射和已知边界见 [数据源说明](docs/data-sources.md)。
 

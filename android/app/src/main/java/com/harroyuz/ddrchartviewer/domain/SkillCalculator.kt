@@ -54,7 +54,8 @@ class CatalogMatcher(songs: List<Song>, music: List<BjmMusic>) {
     private val musicByName = music.groupBy { normalize(it.title) }
     private val links: Map<String, Int> = songs.mapNotNull { song ->
         val candidates = musicByName[normalize(song.title)].orEmpty()
-        candidates.singleOrNull()?.id?.let { song.id to it }
+        val match = candidates.singleOrNull() ?: distinguishVersions(song, candidates)
+        match?.let { song.id to it.id }
     }.toMap()
     private val musicById = music.associateBy { it.id }
     private val songByMusic = songs.filterNot { it.deleted }.mapNotNull { song -> links[song.id]?.let { it to song } }
@@ -68,6 +69,15 @@ class CatalogMatcher(songs: List<Song>, music: List<BjmMusic>) {
     }
     fun chart(entry: SkillEntry): ChartRef? = songByMusic[entry.score.musicId]?.singleOrNull()?.charts
         ?.singleOrNull { it.slot == entry.score.slot && it.level == entry.music?.level(entry.score.slot) }
+
+    private fun distinguishVersions(song: Song, candidates: List<BjmMusic>): BjmMusic? {
+        if (candidates.isEmpty()) return null
+        val versions = if (song.artist.isBlank()) candidates else candidates.filter { normalize(it.artist) == normalize(song.artist) }
+        versions.singleOrNull()?.let { return it }
+        if (song.charts.size < 2) return null
+        val levels = song.charts.associate { it.slot to it.level }
+        return versions.singleOrNull { music -> (0..8).all { music.level(it) == (levels[it] ?: 0) } }
+    }
 
     companion object {
         private val whitespace = Regex("\\s+")

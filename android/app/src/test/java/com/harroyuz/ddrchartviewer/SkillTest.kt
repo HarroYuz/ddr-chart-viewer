@@ -55,4 +55,25 @@ class SkillTest {
         assertNull(CatalogMatcher(listOf(song), listOf(music(1), music(2).copy(title = "Song 1"))).score(chart, mapOf(entry.score.key to entry)))
         assertNull(CatalogMatcher(listOf(song), listOf(music(1))).score(chart.copy(level = 16), mapOf(entry.score.key to entry)))
     }
+
+    @Test fun sameTitleEditionsUseArtistOrCompleteDifficultyListInBothDirections() {
+        val original = music(1).copy(title = "Same", artist = "Original", levels = listOf(0, 6, 11, 14, 0, 0, 0, 0, 0, 0))
+        val cover = original.copy(id = 2, artist = "Cover", levels = listOf(0, 8, 11, 15, 0, 0, 0, 0, 0, 0))
+        val editions = listOf(original, cover)
+        val songs = editions.map { m ->
+            val id = "chart${m.id}"
+            Song(id, m.title, "", 20, false, (1..3).map { ChartRef(id, it, m.level(it), null) },
+                artist = if (m == original) m.artist else "")
+        }
+        val entries = editions.map { SkillEntry(score(it.id, slot = 2), it, 600) }.associateBy { it.score.key }
+        val matcher = CatalogMatcher(songs, editions)
+        for ((song, m) in songs.zip(editions)) {
+            val chart = song.charts.single { it.slot == 2 }
+            val entry = entries.getValue("${m.id}/2")
+            assertEquals(chart, matcher.chart(entry))
+            assertEquals(entry, matcher.score(chart, entries))
+        }
+        val ambiguous = cover.copy(id = 3)
+        assertNull(CatalogMatcher(songs, editions + ambiguous).music(songs.last()))
+    }
 }

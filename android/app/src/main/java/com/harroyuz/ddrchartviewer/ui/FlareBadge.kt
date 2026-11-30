@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harroyuz.ddrchartviewer.domain.ScoreLabels
@@ -28,13 +29,13 @@ private val medals = listOf(
 private val rainbow = Brush.horizontalGradient(listOf(Color(0xFF82E2EC), Color(0xFFFFE675), Color(0xFFEE9BE8)))
 private val badgeShape = RoundedCornerShape(3.dp)
 
-@Composable internal fun FlareBadge(level: Int) {
+@Composable internal fun FlareBadge(level: Int, labelSize: TextUnit = 10.sp) {
     val color = medals.getOrNull(level - 1)
     if (color == null && level != 10) return
     val badge = if (color == null) Modifier.background(rainbow, badgeShape) else Modifier.background(color, badgeShape)
-    Text(ScoreLabels.flare(level), modifier = badge.padding(horizontal = 3.dp).semantics { contentDescription = "Flare ${ScoreLabels.flare(level)}" },
+    Text(ScoreLabels.flare(level), modifier = badge.padding(horizontal = 2.dp).semantics { contentDescription = "Flare ${ScoreLabels.flare(level)}" },
         color = if (color != null && color.luminance() < .179f) Color.White else Color.Black,
-        fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.sp, maxLines = 1, fontWeight = FontWeight.Bold)
+        fontSize = labelSize, lineHeight = 12.sp, letterSpacing = 0.sp, maxLines = 1, fontWeight = FontWeight.Bold)
 }
 
 @Composable internal fun ScoreModifiers(entry: SkillEntry, alignEnd: Boolean = false) {

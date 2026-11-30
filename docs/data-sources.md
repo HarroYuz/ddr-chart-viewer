@@ -23,6 +23,8 @@
 - 数据库记录字段：1 mcode、2 basename、3 title、4 title_yomi、5 artist、6 series、7 diffLv。
 - 核对前端构建：`main-OGPHD5HR.js`；DDR 成绩页面模块 `chunk-GSC5PKSO.js`；Flare 表及等级 `chunk-IKWVGF57.js`；MDB 结构 `chunk-TUP3DNQX.js`；API/成绩 protobuf `chunk-MJTKKJZ7.js`。这些文件名可能随网站发布变化。
 
+2026-11-30 再次核对了 [DDR 成绩页](https://u.bjmania.com/panel/ddr/score) 的 STATISTICS 表。该页按 `m_code` 在 BJMania 自己的 MDX 曲库查等级，再计算 SINGLE 和 DOUBLE 的总分。查不到曲目或槽位等级超出范围时，网页跳过该成绩。应用保留这类原始成绩供查看。3icecream 的关联只用于曲库成绩展示和打开谱面，不参与上述统计。当前网页的实现见 [DDR 成绩模块](https://u.bjmania.com/chunk-L6G4TMR3.js)。
+
 `flare-skill.json` 保留当日 BJMania 对照表的数值，包括 Lv.2 中的非等差条目。应用复现该站展示规则，不擅自用公式修正，也不使用 3icecream 的参考定数替代。
 
 ## 限制
