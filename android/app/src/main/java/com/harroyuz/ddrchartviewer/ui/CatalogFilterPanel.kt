@@ -1,92 +1,169 @@
 package com.harroyuz.ddrchartviewer.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.harroyuz.ddrchartviewer.app.AppState
 import com.harroyuz.ddrchartviewer.domain.*
 
 @Composable
-internal fun CatalogFilterPanel(filter: CatalogFilter, change: (CatalogFilter) -> Unit, tiers: List<Int>, versions: List<Int>) {
-    var section by rememberSaveable { mutableStateOf("") }
-    val height = (LocalConfiguration.current.screenHeightDp * .38f).dp
-    Column(Modifier.fillMaxWidth().heightIn(max = height).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("搜索范围", fontSize = 12.sp, color = Muted)
-            Choice("曲名", filter.searchTitles, Modifier.weight(1f)) { change(filter.copy(searchTitles = !filter.searchTitles)) }
-            Choice("曲师", filter.searchArtists, Modifier.weight(1f)) { change(filter.copy(searchArtists = !filter.searchArtists)) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Choice("仅收藏", filter.favoritesOnly, Modifier.weight(1f)) { change(filter.copy(favoritesOnly = !filter.favoritesOnly)) }
-            Choice("含删除曲", filter.includeDeleted, Modifier.weight(1f)) { change(filter.copy(includeDeleted = !filter.includeDeleted)) }
-            Choice("重置筛选", false) { change(CatalogFilter()); section = "" }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((label, count) in listOf("整数" to filter.levels.size, "小数" to filter.tiers.size, "版本" to filter.versions.size)) {
-                val expanded = label == section
-                val summary = if (count == 0) "不限" else "${count}项"
-                Choice("$label · $summary ${if (expanded) "▴" else "▾"}", expanded, Modifier.weight(1f)) {
-                    section = if (expanded) "" else label
-                }
-            }
-        }
-        if (section.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                AutoScrollingText("可多选，未选时不限", Modifier.weight(1f), color = Muted, fontSize = 11.sp)
-                Choice("不限", false) {
-                    change(when (section) {
-                        "整数" -> filter.copy(levels = emptySet())
-                        "小数" -> filter.copy(tiers = emptySet())
-                        else -> filter.copy(versions = emptySet())
-                    })
-                }
-            }
-            when (section) {
-                "整数" -> Grid((1..19).toList(), 5, filter.levels, { it.toString() }) { change(filter.copy(levels = filter.levels.toggle(it))) }
-                "小数" -> Grid(tiers, 5, filter.tiers, { if (it == NO_TIER) "无定数" else "." + it.toString().padStart(2, '0') }) {
-                    change(filter.copy(tiers = filter.tiers.toggle(it)))
-                }
-                "版本" -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for ((era, children) in catalogVersions) {
-                            val count = children.count { it in filter.versions }
-                            val total = children.count()
-                            val label = if (count in 1 until total) "${era.name} $count/$total" else era.name
-                            Choice(label, count == total, Modifier.weight(1f)) { change(filter.toggleEra(era)) }
-                        }
+internal fun ListFilters(state: AppState, search: String, setSearch: (String) -> Unit,
+    filter: CatalogFilter, change: (CatalogFilter) -> Unit, modifier: Modifier = Modifier) {
+    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(search, setSearch, modifier = Modifier.weight(1f), singleLine = true,
+                placeholder = { AutoScrollingText(when { filter.searchTitles && filter.searchArtists -> "搜索曲名 / 曲师"; filter.searchArtists -> "搜索曲师"; filter.searchTitles -> "搜索曲名 / 别名"; else -> "请选择搜索范围" }) }, shape = MaterialTheme.shapes.medium,
+                trailingIcon = { if (search.isNotEmpty()) IconButton({ setSearch("") }) { Text("×", fontSize = 20.sp) } })
+            IconButton({ filtersExpanded = !filtersExpanded }, Modifier.semantics { contentDescription = "展开或收起筛选" }) {
+                val color = if (filtersExpanded || filter != CatalogFilter()) Purple else Muted
+                Canvas(Modifier.size(22.dp)) {
+                    val path = Path().apply {
+                        moveTo(size.width * .1f, size.height * .2f); lineTo(size.width * .9f, size.height * .2f)
+                        lineTo(size.width * .6f, size.height * .55f); lineTo(size.width * .6f, size.height * .8f)
+                        lineTo(size.width * .4f, size.height * .9f); lineTo(size.width * .4f, size.height * .55f); close()
                     }
-                    Grid(versions, 3, filter.versions, ::versionName) { change(filter.copy(versions = filter.versions.toggle(it))) }
+                    drawPath(path, color, style = Stroke(2.dp.toPx()))
                 }
+            }
+        }
+        if (filtersExpanded) {
+            val tiers = remember(state.catalog, state.mode) {
+                (state.catalog?.songs.orEmpty().flatMap { it.charts }.filter { it.mode == state.mode }
+                    .map { it.tier() } + NO_TIER).distinct().sortedBy { if (it == NO_TIER) 100 else it }
+            }
+            val versions = remember(state.catalog) {
+                (catalogVersions.values.flatten() + state.catalog?.songs.orEmpty().map { it.version }).distinct().sortedDescending()
+            }
+            CatalogFilterPanel(filter, change, tiers, versions) { setSearch(""); change(CatalogFilter()) }
+        }
+    }
+}
+
+@Composable private fun CatalogFilterPanel(f: CatalogFilter, change: (CatalogFilter) -> Unit, tiers: List<Int>, versions: List<Int>, reset: () -> Unit) {
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    Column(Modifier.fillMaxWidth().heightIn(max = windowHeight * .40f).verticalScroll(rememberScrollState()).padding(bottom = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        FilterRow("搜索范围") {
+            Choice("曲名", f.searchTitles) { change(f.copy(searchTitles = !f.searchTitles)) }
+            Choice("曲师", f.searchArtists) { change(f.copy(searchArtists = !f.searchArtists)) }
+            Spacer(Modifier.weight(1f))
+            Choice("重置", tint = MaterialTheme.colorScheme.error, click = reset)
+        }
+        FilterRow("难度") {
+            FilterMenu("难度", f.levels, (1..19).toList(), 5, Modifier.weight(1f), Int::toString) { change(f.copy(levels = it)) }
+            FilterMenu("定数", f.tiers, tiers, 5, Modifier.weight(1f),
+                { if (it == NO_TIER) "无定数" else "." + it.toString().padStart(2, '0') }) { change(f.copy(tiers = it)) }
+        }
+        FilterRow("版本") {
+            FilterMenu("版本", f.versions, versions, 3, Modifier.weight(1f), ::versionName, header = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (era in Era.entries.reversed()) {
+                        val children = catalogVersions.getValue(era)
+                        val count = children.count { it in f.versions }
+                        val total = children.count()
+                        Choice(if (count in 1 until total) "${era.name} $count/$total" else era.name,
+                            count == total, Modifier.weight(1f), series = true) { change(f.toggleEra(era)) }
+                    }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 2.dp), color = Outline)
+            }) { change(f.copy(versions = it)) }
+        }
+        FilterRow("成绩") {
+            FilterMenu("FLARE", f.flares, (0..10).toList() + NO_SCORE, 4, Modifier.weight(1f),
+                { if (it == NO_SCORE) "无成绩" else ScoreLabels.flare(it) }) { change(f.copy(flares = it)) }
+            FilterMenu("评级", f.ranks, (0..15).toList() + NO_SCORE, 4, Modifier.weight(1f),
+                { if (it == NO_SCORE) "无成绩" else ScoreLabels.rank(it) }) { change(f.copy(ranks = it)) }
+            FilterMenu("COMBO", f.combos, listOf(0, 7, 8, 9, 10, NO_SCORE), 3, Modifier.weight(1f),
+                { if (it == NO_SCORE) "无成绩" else ScoreLabels.combo(it) ?: "无 FC" }) { change(f.copy(combos = it)) }
+        }
+        FilterRow("状态") {
+            StatusChoice("收藏", "已收藏", "未收藏", f.favorite) { change(f.copy(favorite = it)) }
+            StatusChoice("稼动", "稼动中", "已删除", f.active) { change(f.copy(active = it)) }
+            StatusChoice("SKILL", "IN TARGET", "不在分表中", f.target) { change(f.copy(target = it)) }
+        }
+    }
+}
+
+@Composable private fun FilterRow(title: String, content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        AutoScrollingText(title, Modifier.width(48.dp), color = Muted, fontSize = 11.sp, lineHeight = 14.sp)
+        content()
+    }
+}
+
+@Composable private fun RowScope.StatusChoice(name: String, yes: String, no: String, state: FilterState, change: (FilterState) -> Unit) {
+    val label = when (state) { FilterState.ANY -> "$name · 不限"; FilterState.YES -> yes; FilterState.NO -> no }
+    Choice(label, state != FilterState.ANY, Modifier.weight(1f)) { change(state.next()) }
+}
+
+@Composable private fun FilterMenu(title: String, selected: Set<Int>, options: List<Int>, columns: Int,
+    modifier: Modifier, label: (Int) -> String, header: (@Composable () -> Unit)? = null, change: (Set<Int>) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val summary = when (selected.size) { 0 -> ""; 1 -> " · ${label(selected.first())}"; else -> " · ${selected.size}项" }
+    Box(modifier) {
+        Choice("$title$summary ▾", selected.isNotEmpty() || open, Modifier.fillMaxWidth()) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false },
+            modifier = Modifier.width((with(density) { window.width.toDp() } - 32.dp).coerceIn(120.dp, 360.dp))
+                .heightIn(max = with(density) { window.height.toDp() } * .65f)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                header?.invoke()
+                options.chunked(columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        row.forEach { value ->
+                            Choice(label(value), value in selected, Modifier.weight(1f)) { change(selected.toggle(value)) }
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                Choice("不限", selected.isEmpty(), Modifier.fillMaxWidth()) { change(emptySet()); open = false }
             }
         }
     }
 }
 
-@Composable private fun Grid(items: List<Int>, columns: Int, selected: Set<Int>, label: (Int) -> String, toggle: (Int) -> Unit) {
-    items.chunked(columns).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            row.forEach { value -> Choice(label(value), value in selected, Modifier.weight(1f)) { toggle(value) } }
-            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-        }
-    }
-}
-
-@Composable private fun Choice(label: String, selected: Boolean, modifier: Modifier = Modifier, click: () -> Unit) {
-    Surface(selected = selected, onClick = click, modifier = modifier.heightIn(min = 32.dp),
-        shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, if (selected) Purple else Outline),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
-        Box(Modifier.padding(horizontal = 5.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-            AutoScrollingText(label, color = if (selected) Purple else Ink, fontSize = 11.sp)
+@Composable private fun Choice(label: String, pressed: Boolean = false, modifier: Modifier = Modifier,
+    tint: Color = if (pressed) Purple else Ink, series: Boolean = false, click: () -> Unit) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(7.dp), border = BorderStroke(1.dp, if (pressed) Purple else Outline),
+        color = if (pressed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
+        Row(Modifier.clickable(role = Role.Button, onClick = click).semantics { selected = pressed }
+            .heightIn(min = 29.dp).padding(horizontal = 7.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (series) {
+                Canvas(Modifier.size(15.dp)) {
+                    val sheet = Size(size.width * .65f, size.height * .68f)
+                    for (i in 2 downTo 0) {
+                        val origin = Offset(size.width * (.06f + i * .12f), size.height * (.27f - i * .11f))
+                        drawRect(if (pressed) Color(0xFFEEF0F8) else Color.White, origin, sheet)
+                        drawRect(tint, origin, sheet, style = Stroke(1.dp.toPx()))
+                    }
+                }
+                Spacer(Modifier.width(3.dp))
+            }
+            AutoScrollingText(label, color = tint, fontSize = 11.sp, lineHeight = 14.sp)
         }
     }
 }

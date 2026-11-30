@@ -58,16 +58,17 @@ class CatalogMatcher(songs: List<Song>, music: List<BjmMusic>) {
         match?.let { song.id to it.id }
     }.toMap()
     private val musicById = music.associateBy { it.id }
-    private val songByMusic = songs.filterNot { it.deleted }.mapNotNull { song -> links[song.id]?.let { it to song } }
+    private val songByMusic = songs.mapNotNull { song -> links[song.id]?.let { it to song } }
         .groupBy({ it.first }, { it.second })
+        .mapValues { (_, candidates) -> candidates.singleOrNull() ?: candidates.filterNot { it.deleted }.singleOrNull() }
 
     fun music(song: Song) = links[song.id]?.let(musicById::get)
     fun score(chart: ChartRef, entries: Map<String, SkillEntry>): SkillEntry? {
         val id = links[chart.songId] ?: return null
-        if (musicById[id]?.level(chart.slot) != chart.level) return null
-        return entries["$id/${chart.slot}"]
+        if (songByMusic[id]?.id != chart.songId || musicById[id]?.level(chart.slot) != chart.level) return null
+        return entries["$id/${chart.slot}"]?.takeIf { it.score.hasResult }
     }
-    fun song(entry: SkillEntry): Song? = songByMusic[entry.score.musicId]?.singleOrNull()
+    fun song(entry: SkillEntry): Song? = songByMusic[entry.score.musicId]
     fun chart(entry: SkillEntry): ChartRef? = song(entry)?.charts
         ?.singleOrNull { it.slot == entry.score.slot && it.level == entry.music?.level(entry.score.slot) }
 

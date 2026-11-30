@@ -15,15 +15,23 @@ private val versionNames = listOf("未知版本", "DDR", "2ndMIX", "3rdMIX", "4t
 
 internal fun versionName(version: Int) = versionNames.getOrElse(version) { "版本 $version" }
 // BJMania skips series 16. From DDR A onward its IDs are one above the catalog IDs.
-internal fun bjmVersionName(series: Int?): String = when (val id = series ?: 0) {
-    in 1..15 -> versionName(id)
-    in 17..21 -> versionName(id - 1)
-    else -> "未知版本"
+internal fun bjmCatalogVersion(series: Int?) = when (val id = series ?: 0) {
+    in 1..15 -> id
+    in 17..21 -> id - 1
+    else -> 0
 }
+internal fun bjmVersionName(series: Int?) = versionName(bjmCatalogVersion(series))
+internal const val NO_SCORE = -2
 internal const val NO_TIER = -1
 
 internal fun ChartRef.tier(): Int = constant?.let { ((it - level) * 100).roundToInt().coerceIn(0, 99) } ?: NO_TIER
 internal fun Set<Int>.toggle(value: Int): Set<Int> = if (value in this) this - value else this + value
+
+internal enum class FilterState {
+    ANY, YES, NO;
+    fun next() = entries[(ordinal + 1) % entries.size]
+    fun matches(value: Boolean?) = this == ANY || value == (this == YES)
+}
 
 internal data class CatalogFilter(
     val levels: Set<Int> = emptySet(),
@@ -31,9 +39,29 @@ internal data class CatalogFilter(
     val versions: Set<Int> = emptySet(),
     val searchTitles: Boolean = true,
     val searchArtists: Boolean = true,
-    val favoritesOnly: Boolean = false,
-    val includeDeleted: Boolean = false,
+    val flares: Set<Int> = emptySet(),
+    val ranks: Set<Int> = emptySet(),
+    val combos: Set<Int> = emptySet(),
+    val favorite: FilterState = FilterState.ANY,
+    val active: FilterState = FilterState.ANY,
+    val target: FilterState = FilterState.ANY,
 ) : Serializable {
+    fun matchesSong(keyword: String, title: String, aliases: String, artist: String, version: Int, isFavorite: Boolean, isActive: Boolean?): Boolean {
+        if (!favorite.matches(isFavorite) || !active.matches(isActive) || versions.isNotEmpty() && version !in versions) return false
+        return keyword.isEmpty() ||
+            searchTitles && (CatalogMatcher.normalize(title).contains(keyword) || CatalogMatcher.normalize(aliases).contains(keyword)) ||
+            searchArtists && CatalogMatcher.normalize(artist).contains(keyword)
+    }
+
+    fun matchesChart(level: Int?, tier: Int, entry: SkillEntry?): Boolean {
+        val score = entry?.score?.takeIf { it.hasResult }
+        val combo = score?.let { if (it.clearKind in 7..10) it.clearKind else 0 } ?: NO_SCORE
+        return (levels.isEmpty() || level in levels) && (tiers.isEmpty() || tier in tiers) &&
+            (flares.isEmpty() || (score?.flare ?: NO_SCORE) in flares) &&
+            (ranks.isEmpty() || (score?.rank ?: NO_SCORE) in ranks) &&
+            (combos.isEmpty() || combo in combos) && target.matches(entry?.inTarget == true)
+    }
+
     fun toggleEra(era: Era): CatalogFilter {
         val children = catalogVersions.getValue(era).toSet()
         return copy(versions = if (versions.containsAll(children)) versions - children else versions + children)
@@ -50,18 +78,10 @@ internal fun browseCatalog(
 ): List<CatalogRow> {
     val keyword = CatalogMatcher.normalize(query.trim())
     val rows = songs.mapNotNull { song ->
-        if (song.deleted && !filter.includeDeleted || filter.favoritesOnly && song.id !in favorites ||
-            filter.versions.isNotEmpty() && song.version !in filter.versions) return@mapNotNull null
         val artist = song.artist.ifBlank { matcher.music(song)?.artist.orEmpty() }
-        if (keyword.isNotEmpty()) {
-            val titleMatches = filter.searchTitles && (CatalogMatcher.normalize(song.title).contains(keyword) ||
-                CatalogMatcher.normalize(song.aliases).contains(keyword))
-            val artistMatches = filter.searchArtists && CatalogMatcher.normalize(artist).contains(keyword)
-            if (!titleMatches && !artistMatches) return@mapNotNull null
-        }
+        if (!filter.matchesSong(keyword, song.title, song.aliases, artist, song.version, song.id in favorites, !song.deleted)) return@mapNotNull null
         val charts = song.charts.filter { chart ->
-            chart.mode == mode && (filter.levels.isEmpty() || chart.level in filter.levels) &&
-                (filter.tiers.isEmpty() || chart.tier() in filter.tiers)
+            chart.mode == mode && filter.matchesChart(chart.level, chart.tier(), matcher.score(chart, entries))
         }
         if (charts.isEmpty()) return@mapNotNull null
         val value = when (order) {
@@ -76,4 +96,22 @@ internal fun browseCatalog(
     if (order == CatalogOrder.TITLE) return rows.sortedWith(if (descending) byTitle.reversed() else byTitle)
     val byValue = if (descending) compareByDescending<CatalogRow> { it.value } else compareBy { it.value }
     return rows.sortedWith(compareBy<CatalogRow> { it.value == null }.then(byValue).then(byTitle))
+}
+
+internal fun browseScores(
+    entries: List<SkillEntry>, mode: PlayMode, query: String, filter: CatalogFilter,
+    favorites: Set<String>, matcher: CatalogMatcher, skillPage: Boolean,
+): List<SkillEntry> {
+    val keyword = CatalogMatcher.normalize(query.trim())
+    val visible = entries.filter { entry ->
+        if (entry.score.mode != mode) return@filter false
+        val song = matcher.song(entry)
+        val music = entry.music
+        val title = song?.title ?: music?.title ?: "#${entry.score.musicId}"
+        val artist = song?.artist.orEmpty().ifBlank { music?.artist.orEmpty() }
+        val version = song?.version ?: bjmCatalogVersion(music?.series)
+        filter.matchesSong(keyword, title, song?.aliases.orEmpty(), artist, version, song?.id in favorites, song?.deleted?.not()) &&
+            filter.matchesChart(music?.level(entry.score.slot), matcher.chart(entry)?.tier() ?: NO_TIER, entry)
+    }
+    return if (skillPage) visible else visible.sortedByDescending { it.score.time }
 }

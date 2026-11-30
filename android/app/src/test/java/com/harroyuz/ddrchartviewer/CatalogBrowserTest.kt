@@ -66,6 +66,64 @@ class CatalogBrowserTest {
         assertEquals(listOf("c", "b", "a"), browse(desc = true).map { it.song.id })
     }
 
+    @Test fun gradeComboFlareAndSkillMustBelongToOneChart() {
+        val basic = record(1, 1, 850000, 500).let { it.copy(score = it.score.copy(rank = 4, flare = 3, clearKind = 7), inTarget = true) }
+        val expert = record(1, 3, 990000, 510).let { it.copy(score = it.score.copy(rank = 0, flare = 9, clearKind = 9)) }
+        val records = listOf(basic, expert)
+        val filter = CatalogFilter(flares = setOf(3, 9), ranks = setOf(4), combos = setOf(7), target = FilterState.YES)
+        fun catalog(f: CatalogFilter) = browseCatalog(songs, PlayMode.SP, "", f, emptySet(), CatalogOrder.TITLE,
+            false, matcher, records.associateBy { it.score.key }).flatMap { it.charts }
+        fun scores(f: CatalogFilter) = browseScores(records, PlayMode.SP, "DJ", f.copy(searchTitles = false), emptySet(), matcher, true)
+        assertEquals(listOf(first.charts[0]), catalog(filter))
+        assertEquals(listOf(basic), scores(filter))
+        assertTrue(catalog(filter.copy(combos = setOf(9))).isEmpty())
+        assertTrue(scores(filter.copy(flares = setOf(9))).isEmpty())
+        assertEquals(setOf("b", "c"), catalog(CatalogFilter(ranks = setOf(NO_SCORE))).map { it.songId }.toSet())
+        assertTrue(scores(CatalogFilter(combos = setOf(NO_SCORE))).isEmpty())
+        assertTrue(catalog(CatalogFilter(combos = setOf(0))).isEmpty())
+        assertTrue(catalog(CatalogFilter(target = FilterState.NO)).none { it == first.charts[0] })
+    }
+
+    @Test fun zeroPointFailureIsPlayedButAnExplicitNoPlayIsNot() {
+        val base = record(1, 1, 0, 0)
+        val unplayed = base.copy(score = base.score.copy(clearKind = 0))
+        val failed = base.copy(score = base.score.copy(clearKind = 1))
+        val f = CatalogFilter(ranks = setOf(NO_SCORE))
+        assertNull(matcher.score(first.charts[0], mapOf(unplayed.score.key to unplayed)))
+        assertTrue(f.matchesChart(11, 5, unplayed))
+        assertFalse(f.matchesChart(11, 5, failed))
+        assertEquals(failed, matcher.score(first.charts[0], mapOf(failed.score.key to failed)))
+    }
+
+    @Test fun statusCyclesAndDeletedSongsMatchOnBothLists() {
+        assertEquals(listOf(FilterState.YES, FilterState.NO, FilterState.ANY), FilterState.entries.map { it.next() })
+        val catalog = listOf(first.copy(deleted = true), second)
+        val linked = CatalogMatcher(catalog, music)
+        val favorites = setOf(first.id)
+        fun songs(f: CatalogFilter) = browseCatalog(catalog, PlayMode.SP, "", f, favorites, CatalogOrder.TITLE, false, linked, entries)
+        fun scores(f: CatalogFilter) = browseScores(entries.values.toList(), PlayMode.SP, "", f, favorites, linked, false)
+        val all = CatalogFilter()
+        assertEquals(2, songs(all).size)
+        assertEquals(3, scores(all).size)
+        val deletedFavorite = all.copy(active = FilterState.NO, favorite = FilterState.YES)
+        assertEquals(first.id, songs(deletedFavorite).single().song.id)
+        assertEquals(setOf(1), scores(deletedFavorite).map { it.score.musicId }.toSet())
+        val activeOther = all.copy(active = FilterState.YES, favorite = FilterState.NO)
+        assertEquals(second.id, songs(activeOther).single().song.id)
+        assertEquals(2, scores(activeOther).single().score.musicId)
+    }
+
+    @Test fun unlinkedScoresKeepBjmaniaMetadataAndUnknownAvailability() {
+        val entry = record(2, 1, 800000, 650).let { it.copy(music = it.music!!.copy(series = 21)) }
+        val emptyCatalog = CatalogMatcher(emptyList(), music)
+        val f = CatalogFilter(searchTitles = false, versions = setOf(20), levels = setOf(11), tiers = setOf(NO_TIER))
+        fun scores(filter: CatalogFilter) = browseScores(listOf(entry), PlayMode.SP, "Ｇｕｅｓｔ", filter, emptySet(), emptyCatalog, false)
+        assertEquals(listOf(entry), scores(f))
+        assertTrue(scores(f.copy(active = FilterState.NO)).isEmpty())
+        assertTrue(scores(f.copy(active = FilterState.YES)).isEmpty())
+        assertTrue(scores(f.copy(searchArtists = false)).isEmpty())
+    }
+
     @Test fun unlinkedScoreVersionsUseBjmaniaSeriesIds() {
         assertEquals("DDR 2014", bjmVersionName(15))
         assertEquals("未知版本", bjmVersionName(16))

@@ -32,6 +32,7 @@ data class BjmScore(
     val musicId: Int, val slot: Int, val rank: Int, val clearKind: Int,
     val score: Int, val time: Long, val flare: Int,
 ) {
+    val hasResult get() = clearKind != 0 || score > 0
     val key get() = "$musicId/$slot"
     val mode get() = if (slot < 5) PlayMode.SP else PlayMode.DP
 }

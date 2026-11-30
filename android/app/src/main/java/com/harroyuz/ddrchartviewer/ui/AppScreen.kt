@@ -2,9 +2,7 @@ package com.harroyuz.ddrchartviewer.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -19,9 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
@@ -115,35 +110,9 @@ import java.util.Locale
     val songs = remember(state.catalog, state.mode, state.favorites, matcher, entries, search, filter, order, descending) {
         browseCatalog(state.catalog?.songs.orEmpty(), state.mode, search, filter, state.favorites, order, descending, matcher, entries)
     }
-    val tiers = remember(state.catalog, state.mode) {
-        state.catalog?.songs.orEmpty().flatMap { it.charts }.filter { it.mode == state.mode }
-            .map { it.tier() }.distinct().sortedBy { if (it == NO_TIER) 100 else it }
-    }
-    val versions = remember(state.catalog) {
-        (catalogVersions.values.flatten() + state.catalog?.songs.orEmpty().map { it.version }).distinct().sorted()
-    }
     val resultList = key(state.mode, search, filter, order, descending) { rememberLazyListState() }
-    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
     Column {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(search, { search = it }, modifier = Modifier.weight(1f), singleLine = true,
-                placeholder = { AutoScrollingText(when { filter.searchTitles && filter.searchArtists -> "搜索曲名 / 曲师"; filter.searchArtists -> "搜索曲师"; filter.searchTitles -> "搜索曲名 / 别名"; else -> "请选择搜索范围" }) }, shape = MaterialTheme.shapes.medium,
-                trailingIcon = { if (search.isNotEmpty()) IconButton({ search = "" }) { Text("×", fontSize = 20.sp) } })
-            IconButton({ filtersExpanded = !filtersExpanded }, Modifier.semantics { contentDescription = "展开或收起筛选" }) {
-                val color = if (filtersExpanded || filter != CatalogFilter()) Purple else Muted
-                Canvas(Modifier.size(22.dp)) {
-                    val path = Path().apply {
-                        moveTo(size.width * .1f, size.height * .2f); lineTo(size.width * .9f, size.height * .2f)
-                        lineTo(size.width * .6f, size.height * .55f); lineTo(size.width * .6f, size.height * .8f)
-                        lineTo(size.width * .4f, size.height * .9f); lineTo(size.width * .4f, size.height * .55f); close()
-                    }
-                    drawPath(path, color, style = Stroke(2.dp.toPx()))
-                }
-            }
-        }
-        AnimatedVisibility(filtersExpanded) {
-            CatalogFilterPanel(filter, { filter = it }, tiers, versions)
-        }
+        ListFilters(state, search, { search = it }, filter, { filter = it }, Modifier.padding(horizontal = 18.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             AutoScrollingText("${songs.size} 首曲目 · ${state.mode}", color = Muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
             CatalogSortControls(order, descending, { order = it }, { descending = !descending })
@@ -198,16 +167,19 @@ import java.util.Locale
                         contentDescription = "${chart.mode} ${chart.difficulty.shortName} ${chart.level}${difficultySuffix(chart.level, chart.constant).orEmpty()}"
                     }) {
                     Column(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 2.dp, vertical = 2.dp),
-                        verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
+                        verticalArrangement = if (score == null) Arrangement.Center else Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.CenterHorizontally) {
                         DifficultyNumber(chart.level, chart.constant, color = color, mainSize = 21.sp, fractionSize = 11.sp)
-                        val labelSize = when { width < 52.dp -> 7.sp; width < 56.dp -> 8.sp; else -> 9.sp }
-                        val labelStyle = TextStyle(fontSize = labelSize, lineHeight = 11.sp, letterSpacing = 0.sp)
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            if (score != null && score.flare in 1..10) FlareBadge(score.flare, height = labelSize * 1.8f)
-                            Spacer(Modifier.weight(1f))
-                            if (score != null) ComboLabel(score.clearKind, labelStyle, compact = true)
-                            Spacer(Modifier.weight(1f))
-                            if (score != null && score.rank in 0..15) RankBadge(score.rank, labelStyle)
+                        if (score != null) {
+                            val labelSize = when { width < 52.dp -> 7.sp; width < 56.dp -> 8.sp; else -> 9.sp }
+                            val labelStyle = TextStyle(fontSize = labelSize, lineHeight = 11.sp, letterSpacing = 0.sp)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                if (score.flare in 1..10) FlareBadge(score.flare, height = labelSize * 1.8f)
+                                Spacer(Modifier.weight(1f))
+                                ComboLabel(score.clearKind, labelStyle, compact = true)
+                                Spacer(Modifier.weight(1f))
+                                if (score.rank in 0..15) RankBadge(score.rank, labelStyle)
+                            }
                         }
                     }
                 }
@@ -270,15 +242,10 @@ import java.util.Locale
 }
 
 @Composable private fun ScoreScreen(state: AppState, skillPage: Boolean, matcher: CatalogMatcher, jackets: JacketRepository, login: () -> Unit, sync: () -> Unit, open: (ChartRef) -> Unit) {
-    var targetFilter by rememberSaveable(skillPage) { mutableIntStateOf(if (skillPage) 1 else 0) }
-    var search by rememberSaveable(skillPage) { mutableStateOf("") }
-    var eraFilter by rememberSaveable(skillPage) { mutableStateOf<String?>(null) }
-    val visible = remember(state.entries, state.mode, targetFilter, search, eraFilter, skillPage) {
-        state.entries.filter {
-            it.score.mode == state.mode && (targetFilter == 0 || it.inTarget == (targetFilter == 1)) &&
-                (eraFilter == null || it.music?.era?.name == eraFilter) &&
-                (search.isBlank() || (it.music?.title ?: "#${it.score.musicId}").contains(search, true))
-        }.let { if (skillPage) it else it.sortedByDescending { row -> row.score.time } }
+    var search by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(CatalogFilter()) }
+    val visible = remember(state.entries, state.mode, search, filter, state.favorites, matcher, skillPage) {
+        browseScores(state.entries, state.mode, search, filter, state.favorites, matcher, skillPage)
     }
     if (state.scores == null) {
         EmptyState("连接 BJMania", "登录后同步 DDR 成绩、Flare 等级与 Skill 对象曲。") { Button(login, enabled = !state.busy) { Text("登录 BJMania") } }
@@ -312,15 +279,8 @@ import java.util.Locale
                 Text("按 BJMania 规则，每个年代取 30 张合格谱面；与社区参考定数无关。", Modifier.padding(top = 10.dp), color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
-        item { OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { AutoScrollingText("搜索成绩曲名") }, singleLine = true, shape = RoundedCornerShape(14.dp)) }
+        item("filters") { ListFilters(state, search, { search = it }, filter, { filter = it }) }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("全部", "IN TARGET", "NOT IN TARGET").forEachIndexed { index, label -> FilterChip(targetFilter == index, { targetFilter = index }, { AutoScrollingText(label) }) }
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(eraFilter == null, { eraFilter = null }, { Text("全部年代") })
-                Era.entries.forEach { era -> FilterChip(eraFilter == era.name, { eraFilter = era.name }, { Text(era.name) }) }
-            }
             Text("${visible.size} 条成绩", color = Muted, style = MaterialTheme.typography.labelMedium)
         }
         if (visible.isEmpty()) item { EmptyState("暂无符合筛选的成绩", "可切换 SP/DP 或重新同步") }
