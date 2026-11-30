@@ -287,7 +287,7 @@ import java.util.Locale
             Row(Modifier.weight(1.9f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 SkillSummaryColumn("类别", summaries, Modifier.weight(1.4f), Alignment.Start) { it.era.name }
                 SkillSummaryColumn("总分", summaries, Modifier.weight(1.2f)) { it.total.toString() }
-                SkillSummaryColumn("个数", summaries, Modifier.weight(.8f)) { it.count.toString() }
+                SkillSummaryColumn("个数", summaries, Modifier.weight(1f)) { "${it.count}/30" }
                 SkillSummaryColumn("下限", summaries, Modifier.weight(.9f)) { it.border.toString() }
             }
         }
