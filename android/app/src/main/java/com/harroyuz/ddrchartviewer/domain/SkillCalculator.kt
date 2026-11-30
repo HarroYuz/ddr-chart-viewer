@@ -67,7 +67,8 @@ class CatalogMatcher(songs: List<Song>, music: List<BjmMusic>) {
         if (musicById[id]?.level(chart.slot) != chart.level) return null
         return entries["$id/${chart.slot}"]
     }
-    fun chart(entry: SkillEntry): ChartRef? = songByMusic[entry.score.musicId]?.singleOrNull()?.charts
+    fun song(entry: SkillEntry): Song? = songByMusic[entry.score.musicId]?.singleOrNull()
+    fun chart(entry: SkillEntry): ChartRef? = song(entry)?.charts
         ?.singleOrNull { it.slot == entry.score.slot && it.level == entry.music?.level(entry.score.slot) }
 
     private fun distinguishVersions(song: Song, candidates: List<BjmMusic>): BjmMusic? {

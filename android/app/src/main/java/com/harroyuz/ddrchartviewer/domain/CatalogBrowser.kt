@@ -14,6 +14,12 @@ private val versionNames = listOf("未知版本", "DDR", "2ndMIX", "3rdMIX", "4t
     "EXTREME", "SuperNOVA", "SuperNOVA2", "X", "X2", "X3", "DDR 2013", "DDR 2014", "A", "A20", "A20 PLUS", "A3", "WORLD")
 
 internal fun versionName(version: Int) = versionNames.getOrElse(version) { "版本 $version" }
+// BJMania skips series 16. From DDR A onward its IDs are one above the catalog IDs.
+internal fun bjmVersionName(series: Int?): String = when (val id = series ?: 0) {
+    in 1..15 -> versionName(id)
+    in 17..21 -> versionName(id - 1)
+    else -> "未知版本"
+}
 internal const val NO_TIER = -1
 
 internal fun ChartRef.tier(): Int = constant?.let { ((it - level) * 100).roundToInt().coerceIn(0, 99) } ?: NO_TIER

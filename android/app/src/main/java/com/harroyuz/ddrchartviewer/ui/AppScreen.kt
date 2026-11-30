@@ -25,6 +25,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -281,7 +284,7 @@ import java.util.Locale
         EmptyState("连接 BJMania", "登录后同步 DDR 成绩、Flare 等级与 Skill 对象曲。") { Button(login, enabled = !state.busy) { Text("登录 BJMania") } }
         return
     }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(state.scores.user.name, fontWeight = FontWeight.Bold); Text("同步于 ${date(state.scores.updatedAt)}", color = Muted, style = MaterialTheme.typography.labelSmall) }
@@ -322,38 +325,63 @@ import java.util.Locale
         }
         if (visible.isEmpty()) item { EmptyState("暂无符合筛选的成绩", "可切换 SP/DP 或重新同步") }
         items(visible, key = { it.score.key }) { entry ->
-            val chart = matcher.chart(entry)
-            Card(modifier = if (chart != null) Modifier.clickable { open(chart) } else Modifier) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (chart != null) {
-                            Jacket(chart.songId, entry.music?.title.orEmpty(), jackets, Modifier.size(48.dp))
-                            Spacer(Modifier.width(12.dp))
-                        }
-                        Text(entry.music?.title ?: "未匹配曲目 #${entry.score.musicId}", fontWeight = FontWeight.Bold, maxLines = 2)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${entry.score.mode} ${Difficulty.fromSlot(entry.score.slot).shortName}", color = Muted, style = MaterialTheme.typography.labelSmall)
-                        DifficultyNumber(entry.music?.level(entry.score.slot), chart?.constant, mainSize = 20.sp, fractionSize = 11.sp)
-                        Text(entry.music?.era?.name ?: "未知年代", color = Muted, style = MaterialTheme.typography.labelSmall)
-                    }
-                    ScoreDetail(entry)
-                    if (chart == null) Text("尚未关联 3icecream 谱面", color = Muted, style = MaterialTheme.typography.labelSmall)
-                }
-            }
+            ScoreCard(entry, matcher.song(entry), matcher.chart(entry), jackets, open)
         }
     }
 }
 
-@Composable private fun ScoreDetail(entry: SkillEntry) {
+@Composable private fun ScoreCard(entry: SkillEntry, song: Song?, chart: ChartRef?, jackets: JacketRepository, open: (ChartRef) -> Unit) {
     val score = entry.score
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("%,d".format(Locale.ROOT, score.score), fontWeight = FontWeight.Bold, fontSize = 24.sp, modifier = Modifier.weight(1f))
-        RankBadge(score.rank, MaterialTheme.typography.titleMedium)
+    val music = entry.music
+    val title = song?.title ?: music?.title ?: "未匹配曲目 #${score.musicId}"
+    val artist = song?.artist.orEmpty().ifBlank { music?.artist.orEmpty() }
+    val version = song?.let { versionName(it.version) } ?: bjmVersionName(music?.series)
+    val difficulty = Difficulty.fromSlot(score.slot)
+    val level = chart?.level ?: music?.level(score.slot)?.takeIf { it > 0 }
+    Card(
+        modifier = if (chart != null) Modifier.clickable { open(chart) } else Modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, Outline),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Jacket(song?.id, title, jackets, Modifier.size(46.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(listOfNotNull(version, music?.era?.name).joinToString(" · "), Modifier.weight(1f),
+                            color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(buildAnnotatedString {
+                            append("<${difficulty.shortName} ${level ?: "?"}")
+                            withStyle(SpanStyle(fontSize = 10.sp)) { append(difficultySuffix(level, chart?.constant).orEmpty()) }
+                            append(">")
+                        }, color = difficultyColor(difficulty), fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1)
+                    }
+                    Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 19.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(artist.ifBlank { "曲师未收录" }, color = Muted, fontSize = 12.sp, lineHeight = 15.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("%,d".format(Locale.ROOT, score.score), color = Ink, fontSize = 18.sp,
+                            lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                        RankBadge(score.rank, MaterialTheme.typography.labelLarge)
+                    }
+                    ScoreModifiers(entry)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    if (entry.inTarget) Text("IN TARGET", color = Purple, fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelSmall)
+                    Text(date(score.time * 1000), color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                }
+            }
+            if (chart == null) Text("尚未关联 3icecream 谱面", color = Muted, style = MaterialTheme.typography.labelSmall)
+        }
     }
-    ScoreModifiers(entry)
-    if (entry.inTarget) Text("IN TARGET", color = Purple, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
-    Text(date(score.time * 1000), color = Muted, style = MaterialTheme.typography.labelSmall)
 }
 
 @Composable private fun SettingsScreen(state: AppState, model: AppViewModel, login: () -> Unit) {

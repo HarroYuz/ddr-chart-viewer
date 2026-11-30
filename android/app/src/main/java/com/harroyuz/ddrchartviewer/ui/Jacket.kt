@@ -17,8 +17,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.harroyuz.ddrchartviewer.data.JacketRepository
 
-@Composable fun Jacket(id: String, title: String, repository: JacketRepository, modifier: Modifier) {
-    val bitmap by produceState<Bitmap?>(null, id) { value = repository.load(id) }
+@Composable fun Jacket(id: String?, title: String, repository: JacketRepository, modifier: Modifier) {
+    val bitmap by produceState<Bitmap?>(null, id) { value = id?.let { repository.load(it) } }
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         val loaded = bitmap
         if (loaded == null) Text("♫", color = Muted, style = MaterialTheme.typography.headlineMedium)

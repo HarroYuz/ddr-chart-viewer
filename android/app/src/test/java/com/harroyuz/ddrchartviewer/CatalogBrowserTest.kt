@@ -66,6 +66,14 @@ class CatalogBrowserTest {
         assertEquals(listOf("c", "b", "a"), browse(desc = true).map { it.song.id })
     }
 
+    @Test fun unlinkedScoreVersionsUseBjmaniaSeriesIds() {
+        assertEquals("DDR 2014", bjmVersionName(15))
+        assertEquals("未知版本", bjmVersionName(16))
+        assertEquals("A", bjmVersionName(17))
+        assertEquals("WORLD", bjmVersionName(21))
+        assertEquals("未知版本", bjmVersionName(null))
+    }
+
     @Test fun detailArtistUsesSongCreditAndDecodesEntities() {
         assertEquals("A & B", IceCreamParser.songArtist("<span class='sp-artist'>A &amp; B</span>"))
         assertEquals("", IceCreamParser.songArtist("<title>song</title>"))
