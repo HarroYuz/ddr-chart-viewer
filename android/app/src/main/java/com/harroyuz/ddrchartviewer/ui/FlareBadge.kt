@@ -43,7 +43,7 @@ private val badgeShape = RoundedCornerShape(3.dp)
     FlowRow(modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp, if (alignEnd) Alignment.End else Alignment.Start),
         itemVerticalAlignment = Alignment.CenterVertically) {
-        Text(ScoreLabels.clear(score.clearKind), color = Muted, style = MaterialTheme.typography.labelSmall)
+        ComboLabel(score.clearKind, MaterialTheme.typography.labelSmall)
         if (score.flare in 1..10) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("FLARE", color = Muted, style = MaterialTheme.typography.labelSmall)

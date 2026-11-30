@@ -8,7 +8,7 @@
 
 - **曲库**：从 [3icecream 难度表](https://3icecream.com/difficulty_list/15) 及其共享曲目数据解析曲名、别名、版本、删除状态、等级与参考定数，覆盖 SP / DP、Lv.1–19。
 - **参考定数**：显示原站的「等级 + tier」，例如大号 `11` 与同一基线的小号 `.05` 合为 `11.05`；`tier = 1` 或未收录时只显示整数等级。小数只是社区难度参考，不是官方定数，也不参与 Skill 计算。
-- **曲库界面**：曲目卡片展示曲绘、曲名与曲师，右上角可收藏。难度数字下方用一行显示 Flare 徽章、连击等级（FC、GFC、PFC 或 MFC）和成绩评级。Flare 徽章配色参考 [DDR WORLD 官方图例](https://p.eagate.573.jp/game/ddr/ddrworld/images/event/event_dan_rank/danrank_flare_head_image.png)。
+- **曲库界面**：曲目卡片展示曲绘、曲名与曲师，右上角可收藏。难度数字下方用一行显示 Flare 徽章、连击等级（FC、GFC、PFC 或 MFC）和成绩评级。评级按字母档着色，加减号沿用该档颜色。FC 为青蓝、GFC 为绿、PFC 为金黄、MFC 为彩虹渐变。[DDR WORLD 结算示例](https://p.eagate.573.jp/game/ddr/ddrworld/images/howto/11_result.jpg) · [评级与 Combo 色系参考](https://github.com/sameascopy/DDR-WORLD-THEME/tree/main/Graphics/Grade)。Flare 徽章配色参考 [DDR WORLD 官方图例](https://p.eagate.573.jp/game/ddr/ddrworld/images/event/event_dan_rank/danrank_flare_head_image.png)。
 - **BJMania**：应用内 WebView 登录，同步 DDR 分数、评级、Clear、达成时间、Flare 等级。登录会话沿用参考项目的持久 Cookie、CSRF 与一次认证恢复机制。
 - **Skill**：复现 BJMania 的 Flare Skill 对照表、Skill 等级、年代分组、对象曲选择与下限；支持 ALL / IN TARGET / NOT IN TARGET 筛选。SP、DP 独立统计，每种模式最多 90 张对象谱面。
 - **播放器**：原生 Canvas 渲染 4 / 8 轨道，支持 BPM 变化、STOP、DELAY、长按、Roll、Shock、播放/暂停、进度拖动、谱面拖动、前后小节、Real Speed、Speed Rate、Mirror、Reverse、DP Flip 与 Constant 定时淡入。

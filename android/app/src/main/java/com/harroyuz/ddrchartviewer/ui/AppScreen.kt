@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -196,17 +197,14 @@ import java.util.Locale
                     Column(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 2.dp, vertical = 2.dp),
                         verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
                         DifficultyNumber(chart.level, chart.constant, color = color, mainSize = 21.sp, fractionSize = 11.sp)
-                        val labelSize = if (width < 56.dp) 8.sp else 9.sp
+                        val labelSize = when { width < 52.dp -> 7.sp; width < 56.dp -> 8.sp; else -> 9.sp }
+                        val labelStyle = TextStyle(fontSize = labelSize, lineHeight = 11.sp, letterSpacing = 0.sp)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             if (score != null && score.flare in 1..10) FlareBadge(score.flare, labelSize)
                             Spacer(Modifier.weight(1f))
-                            score?.let { ScoreLabels.combo(it.clearKind) }?.let { combo ->
-                                Text(combo, color = Ink, fontSize = labelSize, lineHeight = 11.sp,
-                                    letterSpacing = 0.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
+                            if (score != null) ComboLabel(score.clearKind, labelStyle, compact = true)
                             Spacer(Modifier.weight(1f))
-                            if (score != null && score.rank in 0..15) Text(ScoreLabels.rank(score.rank), color = Ink,
-                                fontSize = labelSize, lineHeight = 11.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            if (score != null && score.rank in 0..15) RankBadge(score.rank, labelStyle, compact = true)
                         }
                     }
                 }
@@ -254,8 +252,11 @@ import java.util.Locale
                     Text("暂无成绩", color = Muted, style = MaterialTheme.typography.bodySmall)
                 } else {
                     val score = entry.score
-                    Text("${"%,d".format(Locale.ROOT, score.score)}  ${ScoreLabels.rank(score.rank)}", color = Ink,
-                        fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("%,d".format(Locale.ROOT, score.score), color = Ink,
+                            fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+                        RankBadge(score.rank, MaterialTheme.typography.labelLarge)
+                    }
                     ScoreModifiers(entry, alignEnd = true)
                     Text(listOfNotNull(if (entry.inTarget) "IN TARGET" else null, date(score.time * 1000)).joinToString(" · "),
                         color = if (entry.inTarget) Purple else Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
@@ -348,7 +349,7 @@ import java.util.Locale
     val score = entry.score
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("%,d".format(Locale.ROOT, score.score), fontWeight = FontWeight.Bold, fontSize = 24.sp, modifier = Modifier.weight(1f))
-        Text(ScoreLabels.rank(score.rank), color = Purple, fontWeight = FontWeight.Bold)
+        RankBadge(score.rank, MaterialTheme.typography.titleMedium)
     }
     ScoreModifiers(entry)
     if (entry.inTarget) Text("IN TARGET", color = Purple, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
