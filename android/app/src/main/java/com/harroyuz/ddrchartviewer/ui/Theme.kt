@@ -48,21 +48,21 @@ fun difficultyColor(difficulty: Difficulty) = when (difficulty) {
 @Composable fun SimpleTopBar(title: String, back: () -> Unit) = AppTopBar(title, back)
 
 @Composable internal fun AppTopBar(
-    title: String, navigate: () -> Unit, menu: Boolean = false,
+    title: String, navigate: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(navigate, Modifier.semantics { contentDescription = if (menu) "打开菜单" else "返回" }) {
-            Canvas(Modifier.size(24.dp)) {
-                val stroke = 2.dp.toPx()
-                if (menu) listOf(.25f, .5f, .75f).forEach { y ->
-                    drawLine(Ink, Offset(size.width * .15f, size.height * y), Offset(size.width * .85f, size.height * y), stroke, StrokeCap.Round)
-                } else {
+        if (navigate != null) {
+            IconButton(navigate, Modifier.semantics { contentDescription = "返回" }) {
+                Canvas(Modifier.size(24.dp)) {
+                    val stroke = 2.dp.toPx()
                     drawLine(Ink, Offset(size.width * .75f, size.height * .5f), Offset(size.width * .2f, size.height * .5f), stroke, StrokeCap.Round)
                     drawLine(Ink, Offset(size.width * .2f, size.height * .5f), Offset(size.width * .5f, size.height * .2f), stroke, StrokeCap.Round)
                     drawLine(Ink, Offset(size.width * .2f, size.height * .5f), Offset(size.width * .5f, size.height * .8f), stroke, StrokeCap.Round)
                 }
             }
+        } else {
+            Spacer(Modifier.width(8.dp))
         }
         Text(title, color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         actions()

@@ -18,7 +18,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -38,7 +37,6 @@ import com.harroyuz.ddrchartviewer.domain.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 @Composable fun AppScreen(state: AppState, model: AppViewModel, login: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -49,60 +47,46 @@ import kotlinx.coroutines.launch
     val catalogScreenState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); model.dismissMessage() } }
-    val drawer = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    val uri = LocalUriHandler.current
-    val pages = listOf("曲库", "成绩", "Skill", "设置")
-    BackHandler(enabled = drawer.isOpen || state.chartRef != null || songId != null || tab != 0) {
+    val pages = listOf("曲库" to "▤", "成绩" to "◈", "Skill" to "✧", "设置" to "☷")
+    BackHandler(enabled = state.chartRef != null || songId != null || tab != 0) {
         when {
-            drawer.isOpen -> scope.launch { drawer.close() }
             state.chartRef != null -> model.closeChart()
             songId != null -> songId = null
             else -> tab = 0
         }
     }
-    ModalNavigationDrawer(
-        drawerState = drawer, gesturesEnabled = state.chartRef == null && songId == null,
-        drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.width(200.dp), drawerShape = RoundedCornerShape(0.dp)) {
-                Column(Modifier.fillMaxSize()) {
-                    Text("菜单", Modifier.padding(start = 24.dp, top = 8.dp, bottom = 16.dp), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    pages.forEachIndexed { index, label ->
-                        NavigationDrawerItem(label = { Text(label) }, selected = tab == index,
-                            onClick = { tab = index; scope.launch { drawer.close() } },
-                            shape = RoundedCornerShape(0.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    HorizontalDivider()
-                    Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-                        Text("版本 ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 11.sp)
-                        TextButton({ uri.openUri("https://github.com/HarroYuz/ddr-chart-viewer") }, contentPadding = PaddingValues(0.dp)) { Text("项目主页  ↗") }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (state.chartRef == null && songId == null) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    pages.forEachIndexed { index, (label, glyph) ->
+                        NavigationBarItem(selected = tab == index, onClick = { tab = index },
+                            icon = { Text(glyph, fontSize = 23.sp) }, label = { Text(label) })
                     }
                 }
             }
         },
-    ) {
-        Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                if (state.chartRef != null) ChartScreen(state, model)
-                else {
-                    if (song != null) SimpleTopBar("曲目详情") { songId = null }
-                    else AppTopBar(pages[tab], { scope.launch { drawer.open() } }, menu = true) {
-                        OutlinedButton({ model.mode(if (state.mode == PlayMode.SP) PlayMode.DP else PlayMode.SP) },
-                            Modifier.width(64.dp).height(36.dp).semantics { contentDescription = "切换 SP/DP" }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(state.mode.name) }
-                        Spacer(Modifier.width(12.dp))
-                        Surface(onClick = { tab = 1 }, shape = RoundedCornerShape(20.dp), color = Purple.copy(alpha = .12f),
-                            modifier = Modifier.size(40.dp).semantics { contentDescription = "BJMania 账户与成绩" }) {
-                            Box(contentAlignment = Alignment.Center) { Text(state.scores?.user?.name?.take(1)?.uppercase() ?: "♙", color = Purple, fontWeight = FontWeight.Bold) }
-                        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (state.chartRef != null) ChartScreen(state, model)
+            else {
+                if (song != null) SimpleTopBar("曲目详情") { songId = null }
+                else AppTopBar(pages[tab].first) {
+                    OutlinedButton({ model.mode(if (state.mode == PlayMode.SP) PlayMode.DP else PlayMode.SP) },
+                        Modifier.width(64.dp).height(36.dp).semantics { contentDescription = "切换 SP/DP" }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(state.mode.name) }
+                    Spacer(Modifier.width(12.dp))
+                    Surface(onClick = { tab = 1 }, shape = RoundedCornerShape(20.dp), color = Purple.copy(alpha = .12f),
+                        modifier = Modifier.size(40.dp).semantics { contentDescription = "BJMania 账户与成绩" }) {
+                        Box(contentAlignment = Alignment.Center) { Text(state.scores?.user?.name?.take(1)?.uppercase() ?: "♙", color = Purple, fontWeight = FontWeight.Bold) }
                     }
-                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (song != null) SongDetail(song, state, matcher, entriesByKey, model)
-                    else when (tab) {
-                        0 -> catalogScreenState.SaveableStateProvider("catalog") { CatalogScreen(state, model, matcher, entriesByKey) { songId = it } }
-                        1, 2 -> ScoreScreen(state, tab == 2, matcher, model.repository.jackets, login, model::syncScores) { ref -> songId = ref.songId; model.openChart(ref) }
-                        else -> SettingsScreen(state, model, login)
-                    }
+                }
+                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (song != null) SongDetail(song, state, matcher, entriesByKey, model)
+                else when (tab) {
+                    0 -> catalogScreenState.SaveableStateProvider("catalog") { CatalogScreen(state, model, matcher, entriesByKey) { songId = it } }
+                    1, 2 -> ScoreScreen(state, tab == 2, matcher, model.repository.jackets, login, model::syncScores) { ref -> songId = ref.songId; model.openChart(ref) }
+                    else -> SettingsScreen(state, model, login)
                 }
             }
         }
@@ -176,15 +160,14 @@ import kotlinx.coroutines.launch
                                 Spacer(Modifier.width(6.dp))
                                 Text("${order.label} ${row.value ?: "—"}", color = Purple, fontSize = 11.sp)
                             }
-                        }
-                        Spacer(Modifier.height(9.dp))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            ChartButtons(row.charts, matcher, entries, model::openChart, Modifier.weight(1f))
-                            Spacer(Modifier.width(6.dp))
-                            IconButton({ model.favorite(song.id) }, Modifier.size(36.dp).semantics { contentDescription = "收藏 ${song.title}" }) {
-                                Text(if (song.id in state.favorites) "★" else "☆", color = if (song.id in state.favorites) Purple else Muted, fontSize = 24.sp)
+                            val favorite = song.id in state.favorites
+                            IconToggleButton(checked = favorite, onCheckedChange = { model.favorite(song.id) },
+                                modifier = Modifier.align(Alignment.Top).semantics { contentDescription = "收藏 ${song.title}" }) {
+                                Text(if (favorite) "★" else "☆", color = if (favorite) Purple else Muted, fontSize = 24.sp)
                             }
                         }
+                        Spacer(Modifier.height(9.dp))
+                        ChartButtons(row.charts, matcher, entries, model::openChart)
                     }
                 }
             }
@@ -192,24 +175,32 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable private fun ChartButtons(charts: List<ChartRef>, matcher: CatalogMatcher, entries: Map<String, SkillEntry>, open: (ChartRef) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        charts.forEach { chart ->
-            val color = difficultyColor(chart.difficulty)
-            val score = matcher.score(chart, entries)?.score
-            Surface(onClick = { open(chart) }, shape = RoundedCornerShape(14.dp),
-                color = color.copy(alpha = .13f),
-                border = BorderStroke(1.dp, color.copy(alpha = .55f)),
-                modifier = Modifier.size(width = 54.dp, height = 50.dp).semantics {
-                    contentDescription = "${chart.mode} ${chart.difficulty.shortName} ${chart.level}${difficultySuffix(chart.level, chart.constant).orEmpty()}"
-                }) {
-                Box(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp)) {
-                    DifficultyNumber(chart.level, chart.constant, Modifier.align(Alignment.TopCenter), color, mainSize = 21.sp, fractionSize = 11.sp)
-                    if (score != null) {
-                        if (score.flare in 1..10) Text(ScoreLabels.flare(score.flare), color = color, fontSize = 10.sp, lineHeight = 11.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.align(Alignment.BottomStart))
-                        if (score.rank in 0..15) Text(ScoreLabels.rank(score.rank), color = Ink, fontSize = 10.sp, lineHeight = 11.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd))
+@Composable private fun ChartButtons(charts: List<ChartRef>, matcher: CatalogMatcher, entries: Map<String, SkillEntry>, open: (ChartRef) -> Unit) {
+    val gap = 4.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val count = charts.size.coerceAtLeast(1)
+        val width = ((maxWidth - gap * (count - 1)) / count).coerceIn(48.dp, 58.dp)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            charts.forEach { chart ->
+                val color = difficultyColor(chart.difficulty)
+                val score = matcher.score(chart, entries)?.score
+                Surface(onClick = { open(chart) }, shape = RoundedCornerShape(12.dp),
+                    color = color.copy(alpha = .13f), border = BorderStroke(1.dp, color.copy(alpha = .55f)),
+                    modifier = Modifier.width(width).semantics {
+                        contentDescription = "${chart.mode} ${chart.difficulty.shortName} ${chart.level}${difficultySuffix(chart.level, chart.constant).orEmpty()}"
+                    }) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 3.dp, vertical = 3.dp),
+                        verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
+                        DifficultyNumber(chart.level, chart.constant, color = color, mainSize = 21.sp, fractionSize = 11.sp)
+                        score?.let { ScoreLabels.combo(it.clearKind) }?.let { combo ->
+                            Text(combo, color = Ink, fontSize = 10.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            if (score != null && score.flare in 1..10) FlareBadge(score.flare)
+                            Spacer(Modifier.weight(1f))
+                            if (score != null && score.rank in 0..15) Text(ScoreLabels.rank(score.rank), color = Ink,
+                                fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -263,8 +254,7 @@ import kotlinx.coroutines.launch
                     val score = entry.score
                     Text("${"%,d".format(Locale.ROOT, score.score)}  ${ScoreLabels.rank(score.rank)}", color = Ink,
                         fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("${ScoreLabels.clear(score.clearKind)} · FLARE ${ScoreLabels.flare(score.flare)} · Skill ${entry.skill ?: "—"}",
-                        color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
+                    ScoreModifiers(entry, alignEnd = true)
                     Text(listOfNotNull(if (entry.inTarget) "IN TARGET" else null, date(score.time * 1000)).joinToString(" · "),
                         color = if (entry.inTarget) Purple else Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
                 }
@@ -358,7 +348,7 @@ import kotlinx.coroutines.launch
         Text("%,d".format(Locale.ROOT, score.score), fontWeight = FontWeight.Bold, fontSize = 24.sp, modifier = Modifier.weight(1f))
         Text(ScoreLabels.rank(score.rank), color = Purple, fontWeight = FontWeight.Bold)
     }
-    Text("${ScoreLabels.clear(score.clearKind)} · FLARE ${ScoreLabels.flare(score.flare)} · Skill ${entry.skill ?: "—"}", style = MaterialTheme.typography.bodySmall)
+    ScoreModifiers(entry)
     if (entry.inTarget) Text("IN TARGET", color = Purple, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
     Text(date(score.time * 1000), color = Muted, style = MaterialTheme.typography.labelSmall)
 }

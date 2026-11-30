@@ -8,7 +8,7 @@
 
 - **曲库**：从 [3icecream 难度表](https://3icecream.com/difficulty_list/15) 及其共享曲目数据解析曲名、别名、版本、删除状态、等级与参考定数，覆盖 SP / DP、Lv.1–19。
 - **参考定数**：显示原站的「等级 + tier」，例如大号 `11` 与同一基线的小号 `.05` 合为 `11.05`；`tier = 1` 或未收录时只显示整数等级。小数只是社区难度参考，不是官方定数，也不参与 Skill 计算。
-- **曲库界面**：沿用 IIDX 的浅色紫色主题、侧边菜单与紧凑卡片，在曲名下显示曲师，同时保留曲绘。难度块左下显示 Flare `I–IX / EX`（没有 Flare 时留空），右下显示已有成绩的评级。
+- **曲库界面**：曲目卡片展示曲绘、曲名与曲师，右上角可收藏。每个难度单独显示连击等级（FC、GFC、PFC 或 MFC），左下角按 Flare 等级显示对应颜色的徽章，右下角显示成绩评级。Flare 徽章配色参考 [DDR WORLD 官方图例](https://p.eagate.573.jp/game/ddr/ddrworld/images/event/event_dan_rank/danrank_flare_head_image.png)。
 - **BJMania**：应用内 WebView 登录，同步 DDR 分数、评级、Clear、达成时间、Flare 等级。登录会话沿用参考项目的持久 Cookie、CSRF 与一次认证恢复机制。
 - **Skill**：复现 BJMania 的 Flare Skill 对照表、Skill 等级、年代分组、对象曲选择与下限；支持 ALL / IN TARGET / NOT IN TARGET 筛选。SP、DP 独立统计，每种模式最多 90 张对象谱面。
 - **播放器**：原生 Canvas 渲染 4 / 8 轨道，支持 BPM 变化、STOP、DELAY、长按、Roll、Shock、播放/暂停、进度拖动、谱面拖动、前后小节、Hi-Speed、慢速播放、Mirror、Reverse、DP Flip、FHS 开局绿字与 Constant 定时淡入。
@@ -23,7 +23,7 @@
 
 1. 点击顶部 SP / DP 按钮切换模式；展开搜索栏旁的筛选可选择关键词搜索范围、难度整数与小数、版本、收藏与删除曲。点击 CLASSIC、WHITE 或 GOLD 批量选择或取消所属小版本，部分选中时显示已选数量。
 2. 点击曲目打开详情，点击难度卡片播放对应谱面。
-3. 通过左上角菜单进入「成绩」或「设置」登录 BJMania。登录成功后自动同步，也可以手动再次同步。
+3. 通过底部导航进入「成绩」或「设置」登录 BJMania。登录成功后自动同步，也可以手动再次同步。
 4. 在「Skill」查看总分、等级、CLASSIC / WHITE / GOLD 汇总及对象曲。切换 SP / DP 会同时切换成绩与 Skill。
 
 FHS 使用与 IIDX 相同的绿字换算：开局谱面可见时间为 `绿字 / 600` 秒，按每首歌的开局 BPM 与谱面高度计算倍率；之后保留 BPM 变化和停拍，不提供跨 BPM 锁速。Constant 是独立的显示选项：音符距判定达到设定毫秒数时开始淡入，经过 100 ms 完全显示，未到窗口时隐藏。它不改变滚动时序；慢速播放时这些时间按谱面时间计算。

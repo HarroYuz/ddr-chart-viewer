@@ -55,5 +55,12 @@ object ScoreLabels {
     private val clears = listOf("NO PLAY", "FAILED", "ASSIST", "CLEAR", "—", "—", "LIFE 4", "Good FC", "Great FC", "PFC", "MFC")
     fun rank(value: Int) = ranks.getOrElse(value) { "未知 $value" }
     fun clear(value: Int) = clears.getOrElse(value) { "未知 $value" }
+    fun combo(clearKind: Int): String? = when (clearKind) {
+        7 -> "FC"
+        8 -> "GFC"
+        9 -> "PFC"
+        10 -> "MFC"
+        else -> null
+    }
     fun flare(value: Int) = listOf("NORMAL", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "EX").getOrElse(value) { "未知 $value" }
 }
