@@ -1,5 +1,6 @@
 package com.harroyuz.ddrchartviewer
 
+import androidx.compose.ui.graphics.Color
 import com.harroyuz.ddrchartviewer.domain.*
 import com.harroyuz.ddrchartviewer.ui.*
 import org.junit.Assert.*
@@ -14,6 +15,15 @@ class PlayerPresentationTest {
             assertEquals(dp.laneWidth, sp.laneWidth, .001f)
             for (lane in 0..3) assertEquals(dp.center(lane + 2), sp.center(lane), .001f)
             assertEquals(width / 2, (sp.center(0) + sp.center(3)) / 2, .001f)
+        }
+    }
+
+    @Test fun notePaletteUsesTheCoarsestMatchingSubdivisionAndGreenForOtherRows() {
+        assertEquals(Color(0xFFFA4449), beatColor(12.0))
+        assertEquals(Color(0xFF4888FF), beatColor(12.5))
+        assertEquals(Color(0xFFFFDF36), beatColor(12.75))
+        for (offset in listOf(1.0 / 3, 1.0 / 6, 1.0 / 8, 1.0 / 12)) {
+            assertEquals(Color(0xFF68DE48), beatColor(12.0 + offset))
         }
     }
 

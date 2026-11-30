@@ -13,6 +13,12 @@
 
 解析器只提取和解析 JSON 容器，不执行下载的 JavaScript。缺少字段、模式错位、等级页重定向、音符轨道数不符、长按缺少尾部都会显式报错。
 
+## 播放器流速
+
+DDR WORLD 的 Real Speed 默认 120，Speed Rate 默认 1×。应用的整数和倍率输入支持 1 和 0.01× 微调。依据街机实测，Real Speed 用目标值除以当前谱面的最高 BPM，将倍率向下取到百分位，并限制在 0.25–8×。选定倍率后，变速与停拍继续跟随谱面。旧 FHS 配置按原可见时间折算为 Real Speed。[官方选项](https://p.eagate.573.jp/game/ddr/ddrworld/howto/option_list.html) · [倍率实测与示例](https://yuisin.com/?p=3126)
+
+普通滚动在恒定 BPM 段的可见时间按街机测得的约 `370 / (BPM × 倍率)` 秒校准，以箭头前缘进入谱面到中心抵达判定线为准。Constant 同时限制可见时间，默认 1000 ms。[可见时间实测](https://yuisin.com/?p=2678)
+
 ## BJMania
 
 - 会话验证：`GET https://u.bjmania.com/api/auth/me`。

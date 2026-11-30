@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -90,12 +91,12 @@ import kotlin.math.*
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(playing, settings.rate) {
+    LaunchedEffect(playing) {
         if (playing) {
             var last = withFrameNanos { it }
             while (isActive) {
                 val now = withFrameNanos { it }
-                position = (position + (now - last) / 1_000_000_000.0 * settings.rate).coerceAtMost(timeline.duration)
+                position = (position + (now - last) / 1_000_000_000.0).coerceAtMost(timeline.duration)
                 last = now
                 if (position >= timeline.duration) { playing = false; break }
             }
@@ -127,7 +128,7 @@ import kotlin.math.*
             Slider(value = position.toFloat().coerceIn(timeline.start.toFloat(), timeline.duration.toFloat()), onValueChange = { playing = false; position = it.toDouble() },
                 valueRange = timeline.start.toFloat()..timeline.duration.toFloat(), modifier = Modifier.height(32.dp))
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                // Opening the panel must not change field geometry or FHS calibration.
+                // Expanding the panel overlays the field without changing scroll calibration.
                 val available = (maxHeight - 64.dp).coerceAtLeast(1.dp)
                 val tail = minOf(44.dp, available / 3)
                 val field = tail + playerFieldHeight((available - tail).value, settings.fieldHeight).dp
@@ -138,23 +139,23 @@ import kotlin.math.*
                 PlayerConfigPanel(settings, chart.mode, expanded, { expanded = it }, ::update,
                     onRotaryStart = { kind, point ->
                         rotaryKind = kind; rotaryCenter = point; rotaryPointer = point
-                        val floating = settings.speedMode == SpeedMode.FHS
+                        val useRealSpeed = settings.speedMode == SpeedMode.REAL_SPEED
                         rotary = when (kind) {
                             PlayerNumber.HEIGHT -> RotaryAdjustment(settings.fieldHeight.toFloat(), 200f, 1000f)
-                            PlayerNumber.CONSTANT -> RotaryAdjustment(settings.constantMs.toFloat(), 100f, 10000f)
-                            PlayerNumber.SPEED -> if (floating) RotaryAdjustment(settings.greenNumber.toFloat(), 10f, 9999f) else RotaryAdjustment(settings.speed, .25f, 100f)
+                            PlayerNumber.CONSTANT -> RotaryAdjustment(settings.constantMs.toFloat(), 100f, 3000f)
+                            PlayerNumber.SPEED -> if (useRealSpeed) RotaryAdjustment(settings.realSpeed.toFloat(), 10f, 2000f) else RotaryAdjustment(settings.speed, .25f, 8f)
                         }
                     },
                     onRotaryMove = { point ->
                         rotaryPointer = point
                         val delta = point - rotaryCenter
-                        val floating = settings.speedMode == SpeedMode.FHS
-                        val units = when (rotaryKind) { PlayerNumber.CONSTANT -> 2000f; PlayerNumber.HEIGHT -> 200f; else -> if (floating) 200f else 1f }
+                        val useRealSpeed = settings.speedMode == SpeedMode.REAL_SPEED
+                        val units = when (rotaryKind) { PlayerNumber.CONSTANT -> 2000f; PlayerNumber.HEIGHT -> 200f; else -> if (useRealSpeed) 200f else 1f }
                         rotary?.move(delta.x, delta.y, with(density) { 12.dp.toPx() }, units)?.let { value ->
                             update(when (rotaryKind) {
                                 PlayerNumber.HEIGHT -> settings.copy(fieldHeight = value.roundToInt())
                                 PlayerNumber.CONSTANT -> settings.copy(constantMs = (value / 10).roundToInt() * 10)
-                                else -> if (floating) settings.copy(greenNumber = value.roundToInt()) else settings.copy(speed = value)
+                                else -> if (useRealSpeed) settings.copy(realSpeed = value.roundToInt()) else settings.copy(speed = value)
                             })
                         }
                     }, onRotaryEnd = ::finishRotary,
@@ -180,9 +181,15 @@ import kotlin.math.*
     val timeline = chart.timeline
     val times = remember(chart) { chart.notes.associateWith { timeline.timeAt(it.beat) to timeline.timeAt(it.endBeat) } }
     val reverse = settings.reverse
+    val chartMaxBpm = remember(chart) { chart.bpms.maxOf { it.value } }
+    // Use the leading edge of the arrow as the instant it becomes visible.
+    fun pixelsPerBeat(width: Float, height: Float, margin: Float, density: Float): Float {
+        val arrowRadius = playerLaneLayout(width, density, chart.mode).laneWidth * .375f
+        return playerPixelsPerBeat(settings, chartMaxBpm, height - margin + arrowRadius)
+    }
     Canvas(modifier.pointerInput(settings) { detectVerticalDragGestures { change, drag ->
         val receptorMargin = minOf(44.dp.toPx(), size.height / 3f)
-        val pixels = playerPixelsPerBeat(settings, chart.bpms.first().value, size.height - receptorMargin, density)
+        val pixels = pixelsPerBeat(size.width.toFloat(), size.height.toFloat(), receptorMargin, density)
         change.consume(); currentSeek((-drag / pixels * if (reverse) -1 else 1).toDouble())
     } }) {
         val lanes = chart.mode.lanes
@@ -193,15 +200,15 @@ import kotlin.math.*
         val margin = minOf(44.dp.toPx(), size.height / 3f)
         val receptor = if (reverse) size.height - margin else margin
         val sign = if (reverse) -1f else 1f
-        val pixels = playerPixelsPerBeat(settings, chart.bpms.first().value, size.height - margin, density)
+        val pixels = pixelsPerBeat(size.width, size.height, margin, density)
         val currentBeat = timeline.beatAt(position)
         fun y(beat: Double): Float = receptor + sign * (beat - currentBeat).toFloat() * pixels
         fun alpha(time: Double) = if (settings.constant) constantAlpha(time - position, settings.constantMs) else 1f
         fun bodyBrush(color: Color): Brush {
-            if (!settings.constant) return Brush.verticalGradient(listOf(color, color))
+            if (!settings.constant) return SolidColor(color)
             val end = y(timeline.beatAt(position + settings.constantMs / 1000.0))
             val start = y(timeline.beatAt(position + settings.constantMs / 1000.0 - .1))
-            return Brush.verticalGradient(if (reverse) listOf(Color.Transparent, color) else listOf(color, Color.Transparent),
+            return Brush.verticalGradient(if (reverse) listOf(color.copy(alpha = 0f), color) else listOf(color, color.copy(alpha = 0f)),
                 startY = min(start, end), endY = max(start, end).coerceAtLeast(min(start, end) + 1f))
         }
         fun mapped(lane: Int): Int {
@@ -211,6 +218,7 @@ import kotlin.math.*
         }
         fun x(lane: Int): Float = layout.center(mapped(lane))
         drawRect(Color(0xFF080F19))
+        if (laneWidth < 1f) return@Canvas
         for (lane in 0 until lanes) {
             val center = x(lane)
             drawRect(if (lane % 2 == 0) Color(0xFF111D2C) else Color(0xFF0E1825), Offset(center - laneWidth / 2, 0f), Size(laneWidth - 1, size.height))
@@ -227,11 +235,34 @@ import kotlin.math.*
                 if (note.endBeat <= note.beat) continue
                 val time = times.getValue(note)
                 val head = y(note.beat); val tail = y(note.endBeat)
-                if (max(head, tail) < 0 || min(head, tail) > size.height || notePhase(position, time.first, time.second) == NotePhase.PASSED) continue
+                if (max(head, tail) < -laneWidth || min(head, tail) > size.height + laneWidth || notePhase(position, time.first, time.second) == NotePhase.PASSED) continue
                 val activeHead = if (position >= time.first) receptor else head
-                val color = if (note.kind == NoteKind.ROLL) Color(0xFFFFA754) else Mint
-                drawLine(bodyBrush(color.copy(alpha = .45f)), Offset(x(note.lane), activeHead), Offset(x(note.lane), tail), laneWidth * .28f)
-                drawCircle(color.copy(alpha = alpha(time.second)), laneWidth * .13f, Offset(x(note.lane), tail))
+                val center = x(note.lane)
+                val direction = mapped(note.lane) % 4
+                val width = laneWidth * .75f
+                val color = if (note.kind == NoteKind.ROLL) rollColor else freezeColor
+                val top = min(activeHead, tail).coerceAtLeast(0f)
+                val bottom = max(activeHead, tail).coerceAtMost(size.height)
+                if (top < bottom) {
+                    val leftEdge = center - width / 2
+                    val border = width * .05f
+                    drawRect(bodyBrush(freezeOutline), Offset(leftEdge, top), Size(width, bottom - top))
+                    drawRect(bodyBrush(color), Offset(leftEdge + border, top), Size(width - 2 * border, bottom - top))
+                    val highlight = bodyBrush(Color.White.copy(alpha = .68f))
+                    val step = width * .36f
+                    clipRect(top = top, bottom = bottom) {
+                        // Anchor the stripes to the tail so they scroll with the note in either direction.
+                        var stripe = top + (tail - top) % step - step
+                        while (stripe < bottom + step) {
+                            drawLine(highlight, Offset(center - width * .23f, stripe + sign * step * .45f),
+                                Offset(center + width * .23f, stripe - sign * step * .45f), width * .08f)
+                            stripe += step
+                        }
+                    }
+                }
+                if (tail in -width..(size.height + width)) {
+                    sustainArrow(Offset(center, tail), width, direction, color, alpha(time.second))
+                }
             }
             for (note in chart.notes) {
                 val time = times.getValue(note)
@@ -242,8 +273,8 @@ import kotlin.math.*
                 if (noteY !in -laneWidth..(size.height + laneWidth)) continue
                 val baseColor = when (note.kind) {
                     NoteKind.SHOCK -> Color(0xFFFF79C1)
-                    NoteKind.HOLD -> Mint
-                    NoteKind.ROLL -> Color(0xFFFFA754)
+                    NoteKind.HOLD -> freezeColor
+                    NoteKind.ROLL -> rollColor
                     NoteKind.FAKE -> Color(0xFF9AAAC0).copy(alpha = .4f)
                     else -> beatColor(note.beat)
                 }
@@ -252,6 +283,8 @@ import kotlin.math.*
                     val center = Offset(x(note.lane), noteY)
                     drawCircle(color, laneWidth * .23f, center, style = Stroke(3.dp.toPx()))
                     drawLine(color, center - Offset(laneWidth * .18f, laneWidth * .18f), center + Offset(laneWidth * .18f, laneWidth * .18f), 3.dp.toPx())
+                } else if (note.kind == NoteKind.HOLD || note.kind == NoteKind.ROLL) {
+                    sustainArrow(Offset(x(note.lane), noteY), laneWidth * .75f, mapped(note.lane) % 4, baseColor, color.alpha)
                 } else arrow(Offset(x(note.lane), noteY), laneWidth * .75f, mapped(note.lane) % 4, color, false)
             }
             // Brief receptor feedback makes the disappearance read as a hit, including in reverse mode.
@@ -269,6 +302,17 @@ import kotlin.math.*
     }
 }
 
+private val arrowRotations = floatArrayOf(-90f, 180f, 0f, 90f)
+private val freezeColor = Color(0xFFB9EB30)
+private val rollColor = Color(0xFFFFA754)
+private val freezeOutline = Color(0xFF295249)
+
+private fun DrawScope.sustainArrow(center: Offset, width: Float, lane: Int, color: Color, opacity: Float) {
+    arrow(center, width, lane, freezeOutline.copy(alpha = opacity), false)
+    arrow(center, width * .86f, lane, color.copy(alpha = opacity), false)
+    arrow(center, width * .52f, lane, Color.White.copy(alpha = .86f * opacity), false)
+}
+
 private fun DrawScope.arrow(center: Offset, width: Float, lane: Int, color: Color, outline: Boolean) {
     val r = width / 2
     val path = Path().apply {
@@ -280,14 +324,14 @@ private fun DrawScope.arrow(center: Offset, width: Float, lane: Int, color: Colo
         lineTo(center.x - r * .38f, center.y)
         lineTo(center.x - r, center.y); close()
     }
-    rotate(listOf(-90f, 180f, 0f, 90f)[lane], center) {
+    rotate(arrowRotations[lane], center) {
         if (outline) drawPath(path, color, style = Stroke(2.dp.toPx())) else drawPath(path, color)
     }
 }
-private fun beatColor(beat: Double): Color = when {
-    abs(beat - round(beat)) < .001 -> Color(0xFFFF7E98)
-    abs(beat * 2 - round(beat * 2)) < .001 -> Color(0xFF77B8FF)
-    abs(beat * 4 - round(beat * 4)) < .001 -> Color(0xFFFFDA7D)
-    else -> Color(0xFFC0A1FF)
+internal fun beatColor(beat: Double): Color = when {
+    abs(beat - round(beat)) < .001 -> Color(0xFFFA4449)
+    abs(beat * 2 - round(beat * 2)) < .001 -> Color(0xFF4888FF)
+    abs(beat * 4 - round(beat * 4)) < .001 -> Color(0xFFFFDF36)
+    else -> Color(0xFF68DE48)
 }
 private fun clock(seconds: Double): String { val n = seconds.toInt().coerceAtLeast(0); return "%d:%02d".format(Locale.ROOT, n / 60, n % 60) }

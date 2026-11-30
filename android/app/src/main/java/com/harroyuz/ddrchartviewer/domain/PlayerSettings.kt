@@ -1,38 +1,39 @@
 package com.harroyuz.ddrchartviewer.domain
 
 import kotlin.math.atan2
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-enum class SpeedMode { FHS, HI_SPEED }
+enum class SpeedMode { REAL_SPEED, HI_SPEED }
 
 data class PlayerSettings(
-    val speed: Float = 2f,
-    val speedMode: SpeedMode = SpeedMode.FHS,
-    val greenNumber: Int = 500,
+    val speed: Float = 1f,
+    val speedMode: SpeedMode = SpeedMode.REAL_SPEED,
+    val realSpeed: Int = 120,
     val fieldHeight: Int = 1000,
     val constant: Boolean = false,
     val constantMs: Int = 1000,
     val mirror: Boolean = false,
     val reverse: Boolean = false,
     val flip: Boolean = false,
-    val rate: Float = 1f,
 ) {
     fun normalized() = copy(
-        speed = if (speed.isFinite()) (speed.coerceIn(.25f, 100f) * 100).roundToInt() / 100f else 2f,
-        greenNumber = greenNumber.coerceIn(10, 9999),
+        speed = if (speed.isFinite()) (speed.coerceIn(.25f, 8f) * 100).roundToInt() / 100f else 1f,
+        realSpeed = realSpeed.coerceIn(10, 2000),
         fieldHeight = fieldHeight.coerceIn(200, 1000),
-        constantMs = ((constantMs.coerceIn(100, 10000) + 5) / 10) * 10,
-        rate = if (rate.isFinite()) rate.coerceIn(.25f, 2f) else 1f,
+        constantMs = ((constantMs.coerceIn(100, 3000) + 5) / 10) * 10,
     )
 }
 
-/** FHS matches IIDX: green / 600 seconds across the field at the initial BPM. */
-internal fun playerPixelsPerBeat(settings: PlayerSettings, initialBpm: Double, judgeDistance: Float, density: Float): Float {
-    val safe = settings.normalized()
-    return if (safe.speedMode == SpeedMode.FHS) {
-        judgeDistance.coerceAtLeast(1f) * 36000f / (safe.greenNumber * initialBpm.coerceAtLeast(1.0).toFloat())
-    } else 32f * density * safe.speed
+// Measured DDR WORLD field travel time in seconds is approximately 370 / scroll BPM.
+internal const val DDR_TRAVEL_FACTOR = 370.0
+
+internal fun playerPixelsPerBeat(settings: PlayerSettings, chartMaxBpm: Double, travelDistance: Float): Float {
+    val multiplier = if (settings.speedMode == SpeedMode.REAL_SPEED) {
+        (floor(settings.realSpeed * 100.0 / chartMaxBpm) / 100.0).coerceIn(.25, 8.0)
+    } else settings.speed.toDouble()
+    return (travelDistance.coerceAtLeast(1f) * multiplier * 60.0 / DDR_TRAVEL_FACTOR).toFloat()
 }
 
 internal fun playerFieldHeight(available: Float, fraction: Int): Float =
@@ -40,7 +41,7 @@ internal fun playerFieldHeight(available: Float, fraction: Int): Float =
 
 /** Visibility uses judgment time, including STOP/DELAY, rather than beat distance. */
 internal fun constantAlpha(secondsUntilJudgment: Double, windowMs: Int): Float {
-    val window = windowMs.coerceIn(100, 10000) / 1000.0
+    val window = windowMs.coerceIn(100, 3000) / 1000.0
     val fade = minOf(.1, window)
     return ((window - secondsUntilJudgment) / fade).toFloat().coerceIn(0f, 1f)
 }
