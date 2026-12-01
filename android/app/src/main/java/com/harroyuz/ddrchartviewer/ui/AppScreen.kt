@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harroyuz.ddrchartviewer.BuildConfig
@@ -66,13 +65,10 @@ import java.util.Locale
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (state.chartRef != null) ChartScreen(state, model)
+            if (state.chartRef != null) ChartScreen(state, model, matcher.score(state.chartRef, entriesByKey))
             else {
-                if (song != null) AppTopBar("曲目详情", { songId = null }) {
-                    val uri = LocalUriHandler.current
-                    ModeSwitch(state.mode, model::mode)
-                    TextButton({ uri.openUri("https://3icecream.com/ddr/song_details/${song.id}") }) { AutoScrollingText("3icecream ↗") }
-                } else AppTopBar(pages[tab].first) {
+                if (song != null) SongTopBar("曲目详情", { songId = null }, song.id, state.mode, model::mode)
+                else AppTopBar(pages[tab].first) {
                     ModeSwitch(state.mode, model::mode)
                     Spacer(Modifier.width(12.dp))
                     Surface(onClick = { tab = 1 }, shape = RoundedCornerShape(20.dp), color = Purple.copy(alpha = .12f),
@@ -85,7 +81,7 @@ import java.util.Locale
                 else when (tab) {
                     0 -> listScreenState.SaveableStateProvider("catalog") { CatalogScreen(state, model, matcher, entriesByKey) { songId = it } }
                     1, 2 -> listScreenState.SaveableStateProvider(if (tab == 2) "skill" else "scores") {
-                        ScoreScreen(state, tab == 2, matcher, model.repository.jackets, login, model::syncScores, model::openChart)
+                        ScoreScreen(state, tab == 2, matcher, model.repository.jackets, login, model::syncScores) { songId = it }
                     }
                     else -> SettingsScreen(state, model, login)
                 }
@@ -94,9 +90,23 @@ import java.util.Locale
     }
 }
 
-@Composable private fun ModeSwitch(mode: PlayMode, change: (PlayMode) -> Unit) {
+@Composable internal fun SongTopBar(
+    title: String, back: () -> Unit, songId: String, mode: PlayMode, changeMode: (PlayMode) -> Unit,
+    modeEnabled: Boolean = true, slot: Int? = null,
+) {
+    val uri = LocalUriHandler.current
+    AppTopBar(title, back) {
+        ModeSwitch(mode, changeMode, modeEnabled)
+        TextButton({
+            uri.openUri("https://3icecream.com/ddr/song_details/$songId" + (slot?.let { "?diff=$it" } ?: ""))
+        }) { AutoScrollingText("3icecream ↗") }
+    }
+}
+
+@Composable private fun ModeSwitch(mode: PlayMode, change: (PlayMode) -> Unit, enabled: Boolean = true) {
     OutlinedButton(
         onClick = { change(if (mode == PlayMode.SP) PlayMode.DP else PlayMode.SP) },
+        enabled = enabled,
         modifier = Modifier.width(64.dp).height(36.dp).semantics { contentDescription = "切换 SP/DP" },
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) { AutoScrollingText(mode.name) }
@@ -207,7 +217,7 @@ import java.util.Locale
                 Text(if (favorite) "★" else "☆", color = if (favorite) Purple else Muted, fontSize = 23.sp)
             }
         }
-        song.charts.filter { it.mode == state.mode }.forEach { chart ->
+        song.chartsFor(state.mode).forEach { chart ->
             DetailChartRow(chart, matcher.score(chart, entries)) { model.openChart(chart) }
         }
     }
@@ -222,26 +232,30 @@ import java.util.Locale
                 AutoScrollingText(chart.difficulty.shortName, color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 DifficultyNumber(chart.level, chart.constant, color = accent, mainSize = 21.sp, fractionSize = 11.sp)
             }
-            Column(Modifier.weight(2f), horizontalAlignment = Alignment.End) {
-                if (entry == null) {
-                    Text("暂无成绩", color = Muted, style = MaterialTheme.typography.bodySmall)
-                } else {
-                    val score = entry.score
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AutoScrollingText("%,d".format(Locale.ROOT, score.score), color = Ink,
-                            fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-                        RankBadge(score.rank, MaterialTheme.typography.labelLarge)
-                    }
-                    ScoreModifiers(entry, alignEnd = true)
-                    Text(listOfNotNull(if (entry.inTarget) "IN TARGET" else null, date(score.time * 1000)).joinToString(" · "),
-                        color = if (entry.inTarget) Purple else Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
-                }
-            }
+            ChartScoreSummary(entry, Modifier.weight(2f))
         }
     }
 }
 
-@Composable private fun ScoreScreen(state: AppState, skillPage: Boolean, matcher: CatalogMatcher, jackets: JacketRepository, login: () -> Unit, sync: () -> Unit, open: (ChartRef) -> Unit) {
+@Composable internal fun ChartScoreSummary(entry: SkillEntry?, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.End) {
+        if (entry == null) {
+            Text("暂无成绩", color = Muted, style = MaterialTheme.typography.bodySmall)
+        } else {
+            val score = entry.score
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                AutoScrollingText("%,d".format(Locale.ROOT, score.score), color = Ink,
+                    fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+                RankBadge(score.rank, MaterialTheme.typography.labelLarge)
+            }
+            ScoreModifiers(entry, alignEnd = true)
+            AutoScrollingText(listOfNotNull(if (entry.inTarget) "IN TARGET" else null, date(score.time * 1000)).joinToString(" · "),
+                color = if (entry.inTarget) Purple else Muted, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable private fun ScoreScreen(state: AppState, skillPage: Boolean, matcher: CatalogMatcher, jackets: JacketRepository, login: () -> Unit, sync: () -> Unit, selectSong: (String) -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(CatalogFilter()) }
     val visible = remember(state.entries, state.mode, search, filter, state.favorites, matcher, skillPage) {
@@ -269,7 +283,7 @@ import java.util.Locale
         }
         if (visible.isEmpty()) item { EmptyState("暂无符合筛选的成绩", "可切换 SP/DP 或重新同步") }
         items(visible, key = { it.score.key }) { entry ->
-            ScoreCard(entry, matcher.song(entry), matcher.chart(entry), jackets, open)
+            ScoreCard(entry, matcher.song(entry), matcher.chart(entry), jackets, selectSong)
         }
     }
 }
@@ -306,7 +320,7 @@ import java.util.Locale
     }
 }
 
-@Composable private fun ScoreCard(entry: SkillEntry, song: Song?, chart: ChartRef?, jackets: JacketRepository, open: (ChartRef) -> Unit) {
+@Composable private fun ScoreCard(entry: SkillEntry, song: Song?, chart: ChartRef?, jackets: JacketRepository, selectSong: (String) -> Unit) {
     val score = entry.score
     val music = entry.music
     val title = song?.title ?: music?.title ?: "未匹配曲目 #${score.musicId}"
@@ -315,7 +329,7 @@ import java.util.Locale
     val difficulty = Difficulty.fromSlot(score.slot)
     val level = chart?.level ?: music?.level(score.slot)?.takeIf { it > 0 }
     Card(
-        modifier = if (chart != null) Modifier.clickable { open(chart) } else Modifier,
+        modifier = if (song != null) Modifier.clickable { selectSong(song.id) } else Modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, Outline),
     ) {

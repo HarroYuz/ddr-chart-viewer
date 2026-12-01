@@ -1,6 +1,7 @@
 package com.harroyuz.ddrchartviewer.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -28,7 +29,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -41,24 +41,49 @@ import kotlinx.coroutines.isActive
 import java.util.Locale
 import kotlin.math.*
 
-@Composable fun ChartScreen(state: AppState, model: AppViewModel) {
+@Composable fun ChartScreen(state: AppState, model: AppViewModel, entry: SkillEntry?) {
     val ref = state.chartRef ?: return
     val song = state.catalog?.songs?.find { it.id == ref.songId }
-    AppTopBar("${ref.mode} · ${ref.difficulty.shortName}", model::closeChart) {
-        DifficultyNumber(ref.level, ref.constant, color = difficultyColor(ref.difficulty))
+    val otherMode = if (ref.mode == PlayMode.SP) PlayMode.DP else PlayMode.SP
+    val alternate = song?.chartsFor(otherMode)?.lastOrNull()
+    SongTopBar("谱面预览", model::closeChart, ref.songId, ref.mode,
+        changeMode = { alternate?.let(model::openChart) }, modeEnabled = alternate != null, slot = ref.slot)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Jacket(ref.songId, song?.title.orEmpty(), model.repository.jackets, Modifier.size(48.dp))
+            Column(Modifier.weight(1f)) {
+                AutoScrollingText(song?.title ?: state.chart?.title.orEmpty(), color = Ink,
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                AutoScrollingText("${ref.mode} · ${ref.difficulty.shortName}", color = difficultyColor(ref.difficulty),
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+            ChartScoreSummary(entry, Modifier.weight(1.15f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            (song?.chartsFor(ref.mode) ?: listOf(ref)).forEach { chart ->
+                val selected = ref.key == chart.key
+                val color = difficultyColor(chart.difficulty)
+                Surface(selected = selected, onClick = { if (!selected) model.openChart(chart) },
+                    modifier = Modifier.weight(1f).semantics {
+                        contentDescription = "${chart.mode} ${chart.difficulty.shortName} ${chart.level}${difficultySuffix(chart.level, chart.constant).orEmpty()}"
+                    },
+                    shape = MaterialTheme.shapes.small,
+                    color = color.copy(alpha = if (selected) .18f else .05f),
+                    border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) color else color.copy(alpha = .35f))) {
+                    Column(Modifier.heightIn(min = 44.dp).padding(horizontal = 2.dp),
+                        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        DifficultyNumber(chart.level, chart.constant, color = color, mainSize = 20.sp, fractionSize = 11.sp)
+                        AutoScrollingText(chart.difficulty.shortName, color = color, fontSize = 9.sp, lineHeight = 11.sp)
+                    }
+                }
+            }
+        }
     }
-    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Jacket(ref.songId, song?.title.orEmpty(), model.repository.jackets, Modifier.size(48.dp))
-        Spacer(Modifier.width(12.dp))
-        AutoScrollingText(song?.title ?: state.chart?.title.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-    }
-    Text("无音乐谱面播放", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = Muted, style = MaterialTheme.typography.labelSmall)
     if (state.chartLoading) { EmptyState("正在读取谱面…"); return }
     if (state.chartError != null) {
-        val uri = LocalUriHandler.current
         EmptyState("暂时无法播放", state.chartError) {
             Button({ model.openChart(ref) }) { Text("重试") }
-            TextButton({ uri.openUri("https://3icecream.com/ddr/song_details/${ref.songId}?diff=${ref.slot}") }) { Text("查看原站谱面 / 视频") }
         }
         return
     }

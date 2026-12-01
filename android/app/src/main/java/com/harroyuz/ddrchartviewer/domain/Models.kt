@@ -18,7 +18,9 @@ data class ChartRef(val songId: String, val slot: Int, val level: Int, val const
 data class Song(
     val id: String, val title: String, val aliases: String, val version: Int,
     val deleted: Boolean, val charts: List<ChartRef>, val artist: String = "",
-)
+) {
+    fun chartsFor(mode: PlayMode) = charts.filter { it.mode == mode }.sortedBy { it.slot }
+}
 
 data class Catalog(val songs: List<Song>, val updatedAt: Long, val sourceUpdatedAt: Long = 0, val artistsUpdatedAt: Long = 0)
 data class BjmUser(val id: String, val name: String, val email: String = "")

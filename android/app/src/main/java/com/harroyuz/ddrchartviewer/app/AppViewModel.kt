@@ -56,7 +56,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun openChart(ref: ChartRef) {
         chartJob?.cancel()
-        mutable.update { it.copy(chartRef = ref, chart = null, chartLoading = true, chartError = null) }
+        if (mutable.value.mode != ref.mode) repository.store.mode = ref.mode
+        mutable.update { it.copy(mode = ref.mode, chartRef = ref, chart = null, chartLoading = true, chartError = null) }
         chartJob = viewModelScope.launch {
             try {
                 val result = repository.chart(ref)

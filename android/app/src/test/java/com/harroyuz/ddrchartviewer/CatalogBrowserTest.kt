@@ -24,6 +24,24 @@ class CatalogBrowserTest {
                        desc: Boolean = false, mode: PlayMode = PlayMode.SP) =
         browseCatalog(songs, mode, query, filter, emptySet(), order, desc, matcher, entries)
 
+    @Test fun previewListsAvailableDifficultiesAndResolvesScoresByModeAndSlot() {
+        val song = first.copy(charts = first.charts.reversed())
+        val sp = song.chartsFor(PlayMode.SP)
+        val dp = song.chartsFor(PlayMode.DP)
+        assertEquals(listOf(1, 3), sp.map { it.slot })
+        assertEquals(listOf(5), dp.map { it.slot })
+        assertTrue(second.chartsFor(PlayMode.DP).isEmpty())
+
+        val bjm = music.first().copy(levels = listOf(0, 11, 0, 15, 0, 0, 11))
+        val links = CatalogMatcher(listOf(song), listOf(bjm))
+        val doubleScore = record(1, 5, 900000, 600).copy(music = bjm)
+        val scores = entries + (doubleScore.score.key to doubleScore)
+        assertEquals(700000, links.score(sp.first(), scores)?.score?.score)
+        assertEquals(990000, links.score(sp.last(), scores)?.score?.score)
+        assertEquals(doubleScore, links.score(dp.single(), scores))
+        assertNull(links.score(dp.single(), entries))
+    }
+
     @Test fun integerAndTierMustMatchTheSameChartAndMode() {
         val filter = CatalogFilter(levels = setOf(11), tiers = setOf(0))
         assertTrue(browse(filter).isEmpty())
