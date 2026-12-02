@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,8 +65,11 @@ import java.util.Locale
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (state.chartRef != null) ChartScreen(state, model, matcher.score(state.chartRef, entriesByKey))
-            else {
+            if (state.chartRef != null) {
+                val previewSong = state.catalog?.songs?.find { it.id == state.chartRef.songId }
+                val artist = previewSong?.artist.orEmpty().ifBlank { previewSong?.let(matcher::music)?.artist.orEmpty() }
+                ChartScreen(state, model, previewSong, artist, matcher.score(state.chartRef, entriesByKey))
+            } else {
                 if (song != null) SongTopBar("曲目详情", { songId = null }, song.id, state.mode, model::mode)
                 else AppTopBar(pages[tab].first) {
                     ModeSwitch(state.mode, model::mode)
@@ -233,54 +235,41 @@ import java.util.Locale
                 AutoScrollingText(chart.difficulty.shortName, color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 DifficultyNumber(chart.level, chart.constant, color = accent, mainSize = 21.sp, fractionSize = 11.sp)
             }
-            Column(Modifier.weight(2f)) {
-                ChartScoreSummary(entry, Modifier.fillMaxWidth())
-                ChartScoreMetadata(entry)
-            }
+            ChartScoreSummary(entry, Modifier.weight(2f))
         }
     }
 }
 
-@Composable internal fun ChartScoreSummary(entry: SkillEntry?, modifier: Modifier = Modifier) {
-    // Reserve one line each for the score and badges, including when the chart is unplayed.
-    val height = with(LocalDensity.current) { 22.sp.toDp() * 2 }
-    Box(modifier.height(height), contentAlignment = Alignment.CenterEnd) {
-        if (entry == null) {
-            AutoScrollingText("暂无成绩", color = Muted, style = MaterialTheme.typography.bodySmall)
-        } else {
-            val score = entry.score
-            Column(horizontalAlignment = Alignment.End) {
+@Composable internal fun ChartScoreSummary(
+    entry: SkillEntry?, modifier: Modifier = Modifier, artistLine: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val score = entry?.score
+    val label = MaterialTheme.typography.labelSmall
+    val density = LocalDensity.current
+    val scoreLine = with(density) { 22.sp.toDp() }
+    Column(modifier, horizontalAlignment = Alignment.End) {
+        Row(Modifier.fillMaxWidth().height(scoreLine), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End) {
+            artistLine?.invoke(this)
+            if (score == null) {
+                AutoScrollingText("暂无成绩", color = Muted, style = MaterialTheme.typography.bodySmall)
+            } else {
                 Row(Modifier.scrollOverflowText("${score.score}/${score.rank}"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     AutoScrollingText("%,d".format(Locale.ROOT, score.score), color = Ink,
                         fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
                     RankBadge(score.rank, MaterialTheme.typography.labelLarge)
                 }
-                ScoreModifiers(entry, Modifier.scrollOverflowText("${score.clearKind}/${score.flare}/${entry.skill}"))
             }
         }
-    }
-}
-
-@Composable internal fun ChartScoreMetadata(entry: SkillEntry?) {
-    val style = MaterialTheme.typography.labelSmall
-    val measurer = rememberTextMeasurer()
-    val target = measurer.measure("IN TARGET", style)
-    // Reserve the full timestamp even when this chart has no score.
-    val timestamp = measurer.measure("2000-12-31 23:59", style)
-    val density = LocalDensity.current
-    val width = with(density) { (target.size.width + timestamp.size.width).toDp() + 4.dp }
-    val line = with(density) { maxOf(target.size.height, timestamp.size.height).toDp() }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < width
-        Box(Modifier.fillMaxWidth().height(if (stacked) line * 2 else line)) {
-            if (entry?.inTarget == true) {
-                AutoScrollingText("IN TARGET", Modifier.align(if (stacked) Alignment.TopStart else Alignment.CenterStart),
-                    color = Purple, style = style)
-            }
+        Box(Modifier.fillMaxWidth().height(scoreLine), contentAlignment = Alignment.CenterEnd) {
+            if (entry != null) ScoreModifiers(entry, Modifier.scrollOverflowText("${score?.clearKind}/${score?.flare}/${entry.skill}"))
+        }
+        Box(Modifier.fillMaxWidth().height(with(density) { label.lineHeight.toDp() }), contentAlignment = Alignment.CenterEnd) {
             if (entry != null) {
-                AutoScrollingText(date(entry.score.time * 1000),
-                    Modifier.align(if (stacked) Alignment.BottomEnd else Alignment.CenterEnd), color = Muted, style = style)
+                val timestamp = date(entry.score.time * 1000)
+                AutoScrollingText(if (entry.inTarget) "IN TARGET · $timestamp" else timestamp,
+                    color = if (entry.inTarget) Purple else Muted, style = label)
             }
         }
     }

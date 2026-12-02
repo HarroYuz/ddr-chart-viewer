@@ -1,8 +1,11 @@
 package com.harroyuz.ddrchartviewer.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -14,8 +17,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Brush
@@ -41,26 +46,38 @@ import kotlinx.coroutines.isActive
 import java.util.Locale
 import kotlin.math.*
 
-@Composable fun ChartScreen(state: AppState, model: AppViewModel, entry: SkillEntry?) {
+@Composable private fun Modifier.copyOnLongPress(text: String, label: String): Modifier {
+    if (text.isBlank()) return this
+    val context = LocalContext.current
+    val copy = {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
+    }
+    return semantics { onLongClick("复制$label") { copy(); true } }
+        .pointerInput(text, label, context) { detectTapGestures(onLongPress = { copy() }) }
+}
+
+@Composable fun ChartScreen(state: AppState, model: AppViewModel, song: Song?, artist: String, entry: SkillEntry?) {
     val ref = state.chartRef ?: return
-    val song = state.catalog?.songs?.find { it.id == ref.songId }
+    val title = song?.title.orEmpty().ifBlank { state.chart?.title.orEmpty() }
+    val composer = artist.ifBlank { state.chart?.artist.orEmpty() }
     val otherMode = if (ref.mode == PlayMode.SP) PlayMode.DP else PlayMode.SP
     val alternate = song?.chartsFor(otherMode)?.lastOrNull()
     SongTopBar("谱面预览", model::closeChart, ref.songId, ref.mode,
         changeMode = { alternate?.let(model::openChart) }, modeEnabled = alternate != null, slot = ref.slot)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Jacket(ref.songId, song?.title.orEmpty(), model.repository.jackets, Modifier.size(48.dp))
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Jacket(ref.songId, title, model.repository.jackets, Modifier.size(48.dp))
             Column(Modifier.weight(1f)) {
-                AutoScrollingText(song?.title ?: state.chart?.title.orEmpty(), color = Ink,
+                AutoScrollingText(title, Modifier.fillMaxWidth().copyOnLongPress(title, "曲名"), color = Ink,
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                AutoScrollingText("${ref.mode} · ${ref.difficulty.shortName}", color = difficultyColor(ref.difficulty),
-                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                ChartScoreSummary(entry, Modifier.fillMaxWidth()) {
+                    AutoScrollingText(composer.ifBlank { "曲师未收录" },
+                        Modifier.weight(1f).padding(end = 6.dp).copyOnLongPress(composer, "曲师"),
+                        color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
             }
-            ChartScoreSummary(entry, Modifier.weight(1.15f))
         }
-        ChartScoreMetadata(entry)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (song?.chartsFor(ref.mode) ?: listOf(ref)).forEach { chart ->
                 val selected = ref.key == chart.key
