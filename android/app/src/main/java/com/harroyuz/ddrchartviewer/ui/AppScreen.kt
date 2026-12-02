@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -232,25 +233,55 @@ import java.util.Locale
                 AutoScrollingText(chart.difficulty.shortName, color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 DifficultyNumber(chart.level, chart.constant, color = accent, mainSize = 21.sp, fractionSize = 11.sp)
             }
-            ChartScoreSummary(entry, Modifier.weight(2f))
+            Column(Modifier.weight(2f)) {
+                ChartScoreSummary(entry, Modifier.fillMaxWidth())
+                ChartScoreMetadata(entry)
+            }
         }
     }
 }
 
 @Composable internal fun ChartScoreSummary(entry: SkillEntry?, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.End) {
+    // Reserve one line each for the score and badges, including when the chart is unplayed.
+    val height = with(LocalDensity.current) { 22.sp.toDp() * 2 }
+    Box(modifier.height(height), contentAlignment = Alignment.CenterEnd) {
         if (entry == null) {
-            Text("暂无成绩", color = Muted, style = MaterialTheme.typography.bodySmall)
+            AutoScrollingText("暂无成绩", color = Muted, style = MaterialTheme.typography.bodySmall)
         } else {
             val score = entry.score
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                AutoScrollingText("%,d".format(Locale.ROOT, score.score), color = Ink,
-                    fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-                RankBadge(score.rank, MaterialTheme.typography.labelLarge)
+            Column(horizontalAlignment = Alignment.End) {
+                Row(Modifier.scrollOverflowText("${score.score}/${score.rank}"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AutoScrollingText("%,d".format(Locale.ROOT, score.score), color = Ink,
+                        fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+                    RankBadge(score.rank, MaterialTheme.typography.labelLarge)
+                }
+                ScoreModifiers(entry, Modifier.scrollOverflowText("${score.clearKind}/${score.flare}/${entry.skill}"))
             }
-            ScoreModifiers(entry, alignEnd = true)
-            AutoScrollingText(listOfNotNull(if (entry.inTarget) "IN TARGET" else null, date(score.time * 1000)).joinToString(" · "),
-                color = if (entry.inTarget) Purple else Muted, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable internal fun ChartScoreMetadata(entry: SkillEntry?) {
+    val style = MaterialTheme.typography.labelSmall
+    val measurer = rememberTextMeasurer()
+    val target = measurer.measure("IN TARGET", style)
+    // Reserve the full timestamp even when this chart has no score.
+    val timestamp = measurer.measure("2000-12-31 23:59", style)
+    val density = LocalDensity.current
+    val width = with(density) { (target.size.width + timestamp.size.width).toDp() + 4.dp }
+    val line = with(density) { maxOf(target.size.height, timestamp.size.height).toDp() }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < width
+        Box(Modifier.fillMaxWidth().height(if (stacked) line * 2 else line)) {
+            if (entry?.inTarget == true) {
+                AutoScrollingText("IN TARGET", Modifier.align(if (stacked) Alignment.TopStart else Alignment.CenterStart),
+                    color = Purple, style = style)
+            }
+            if (entry != null) {
+                AutoScrollingText(date(entry.score.time * 1000),
+                    Modifier.align(if (stacked) Alignment.BottomEnd else Alignment.CenterEnd), color = Muted, style = style)
+            }
         }
     }
 }

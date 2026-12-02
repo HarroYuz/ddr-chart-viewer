@@ -31,10 +31,10 @@ private val flareMedals = intArrayOf(
     )
 }
 
-@Composable internal fun ScoreModifiers(entry: SkillEntry, alignEnd: Boolean = false) {
+@Composable internal fun ScoreModifiers(entry: SkillEntry, modifier: Modifier = Modifier) {
     val score = entry.score
-    FlowRow(modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, if (alignEnd) Alignment.End else Alignment.Start),
+    FlowRow(modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically) {
         ComboLabel(score.clearKind, MaterialTheme.typography.labelSmall)
         if (score.flare in 1..10) {

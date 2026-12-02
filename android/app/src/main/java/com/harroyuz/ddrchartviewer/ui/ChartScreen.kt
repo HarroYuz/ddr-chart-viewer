@@ -60,6 +60,7 @@ import kotlin.math.*
             }
             ChartScoreSummary(entry, Modifier.weight(1.15f))
         }
+        ChartScoreMetadata(entry)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (song?.chartsFor(ref.mode) ?: listOf(ref)).forEach { chart ->
                 val selected = ref.key == chart.key
